@@ -935,11 +935,12 @@
 
     /* ── 1. Bubble Cloud ── */
 
+    const NEWS_CATS = ['tech','us','world','finance','pakistan','science','entertainment'];
+
     function renderBubbleCloud() {
       const freq = {}, tabFreq = {};
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        if (!Array.isArray(groups)) return;
-        groups.forEach(g => g.articles.forEach(a => {
+      NEWS_CATS.forEach(tab => {
+        (toolsData[tab] || []).forEach(g => (g.articles || []).forEach(a => {
           titleKeywords(a.title).forEach(kw => {
             freq[kw] = (freq[kw] || 0) + 1;
             if (!tabFreq[kw]) tabFreq[kw] = {};
@@ -964,12 +965,10 @@
     /* ── 2. Heat Map ── */
 
     function renderHeatMap() {
-      const categories = ['tech','us','world','finance','pakistan','science','entertainment'];
       const freq = {}, tabKw = {};
-      categories.forEach(t => { tabKw[t] = {}; });
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        if (!Array.isArray(groups)) return;
-        groups.forEach(g => g.articles.forEach(a => {
+      NEWS_CATS.forEach(t => { tabKw[t] = {}; });
+      NEWS_CATS.forEach(tab => {
+        (toolsData[tab] || []).forEach(g => (g.articles || []).forEach(a => {
           titleKeywords(a.title).forEach(kw => {
             freq[kw] = (freq[kw] || 0) + 1;
             tabKw[tab][kw] = (tabKw[tab][kw] || 0) + 1;
@@ -977,14 +976,14 @@
         }));
       });
       const topKws = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k]) => k);
-      const maxVal  = Math.max(1, ...categories.flatMap(t => topKws.map(kw => tabKw[t][kw] || 0)));
+      const maxVal  = Math.max(1, ...NEWS_CATS.flatMap(t => topKws.map(kw => tabKw[t][kw] || 0)));
       const el = document.getElementById('heatMap');
       el.innerHTML = `<table class="w-full text-xs border-collapse">
         <thead><tr>
           <th class="text-left py-2 pr-4 text-slate-400 font-semibold w-28">Tab</th>
           ${topKws.map(kw => `<th class="py-2 px-1 text-slate-400 font-semibold text-center truncate max-w-[60px]" title="${kw}">${kw}</th>`).join('')}
         </tr></thead>
-        <tbody>${categories.map(tab => `<tr>
+        <tbody>${NEWS_CATS.map(tab => `<tr>
           <td class="py-1.5 pr-4 font-semibold text-slate-700 whitespace-nowrap">${TAB_LABELS[tab]}</td>
           ${topKws.map(kw => {
             const v = tabKw[tab][kw] || 0;
@@ -1007,9 +1006,8 @@
       const el = document.getElementById('forceGraph');
       el.style.height = '480px'; el.innerHTML = '';
       const freq = {}, tabDom = {}, cooccur = {};
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        if (!Array.isArray(groups)) return;
-        groups.forEach(g => g.articles.forEach(a => {
+      NEWS_CATS.forEach(tab => {
+        (toolsData[tab] || []).forEach(g => (g.articles || []).forEach(a => {
           const kws = titleKeywords(a.title);
           kws.forEach(kw => {
             freq[kw] = (freq[kw] || 0) + 1;
