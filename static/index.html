@@ -185,6 +185,16 @@
         <option value="source">Sort: Source A–Z</option>
       </select>
     </div>
+
+    <!-- Active tag filter bar -->
+    <div id="tagFilterBar" class="hidden mt-3 flex items-center gap-2">
+      <span class="text-xs text-slate-400">Filtering by topic:</span>
+      <span class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+        <span id="activeTagPill"></span>
+        <button onclick="clearTagFilter()" class="text-indigo-400 hover:text-indigo-700 font-bold leading-none">×</button>
+      </span>
+      <span id="tagMatchCount" class="text-xs text-slate-400"></span>
+    </div>
   </div>
 
   <!-- Grid -->
@@ -271,6 +281,7 @@
     let activeAnalysis = 0;
     const MAX_CONCURRENT = 2;
     const analysisQueue = [];
+    let activeTagFilter = null;
 
     function getTabFromPath() {
       const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
@@ -293,6 +304,31 @@
       resetControls();
       history.pushState({ tab }, '', `/${tab}`);
       loadNews();
+    }
+
+    function filterByTag(tag) {
+      if (activeTagFilter === tag) { clearTagFilter(); return; }
+      activeTagFilter = tag;
+      document.getElementById('activeTagPill').textContent = tag;
+      document.getElementById('tagFilterBar').classList.remove('hidden');
+      let count = 0;
+      document.querySelectorAll('#newsGrid > div[data-search]').forEach(card => {
+        const cardTags = [...card.querySelectorAll('button.tag-pop')].map(b => b.textContent.trim().toLowerCase());
+        const match = cardTags.includes(tag.toLowerCase());
+        card.style.opacity       = match ? '1' : '0.2';
+        card.style.pointerEvents = match ? ''  : 'none';
+        if (match) count++;
+      });
+      document.getElementById('tagMatchCount').textContent = `${count} article${count !== 1 ? 's' : ''}`;
+    }
+
+    function clearTagFilter() {
+      activeTagFilter = null;
+      document.getElementById('tagFilterBar').classList.add('hidden');
+      document.querySelectorAll('#newsGrid > div[data-search]').forEach(card => {
+        card.style.opacity = '';
+        card.style.pointerEvents = '';
+      });
     }
 
     function filterCards() {
@@ -321,6 +357,7 @@
       const r = document.getElementById('sortSelect');
       if (s) s.value = '';
       if (r) r.value = 'default';
+      clearTagFilter();
     }
 
     function setStatus(text, loading = false) {
@@ -514,10 +551,13 @@
     function renderTopics(tags, el) {
       el.innerHTML = tags.map((tag, idx) => {
         const color = TAG_COLORS[idx % TAG_COLORS.length];
-        return `<span class="tag-pop text-[0.7rem] font-semibold px-2.5 py-1 rounded-full border ${color}"
-                      style="animation-delay:${idx * 60}ms">
+        const safe  = tag.replace(/'/g, "\\'");
+        return `<button onclick="filterByTag('${safe}')"
+                  class="tag-pop text-[0.7rem] font-semibold px-2.5 py-1 rounded-full border ${color}
+                         cursor-pointer hover:ring-2 hover:ring-offset-1 hover:ring-current transition-all"
+                  style="animation-delay:${idx * 60}ms">
           ${tag}
-        </span>`;
+        </button>`;
       }).join('');
     }
 
