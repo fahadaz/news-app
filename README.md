@@ -18,7 +18,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - Lazy AI analysis — Ollama only runs on cards as they scroll into view
 - 3-layer SQLite cache — content, feeds, and Ollama outputs all persist across restarts
 - 2-column card layout
-- Runs entirely on your machine using Ollama + qwen2.5:7b
+- Runs entirely on your machine using Ollama + qwen2.5:14b
 
 ## News Sources
 
@@ -35,7 +35,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 ## Requirements
 
 - Python 3.9+
-- [Ollama](https://ollama.com) installed and running with `qwen2.5:7b` pulled
+- [Ollama](https://ollama.com) installed and running with `qwen2.5:14b` pulled
 
 ## Setup
 
@@ -43,7 +43,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 ```bash
 brew install ollama
 brew services start ollama
-ollama pull qwen2.5:7b
+ollama pull qwen2.5:14b
 ```
 
 **2. Run the app**
@@ -121,7 +121,7 @@ Other optimisations:
 | Layer     | Technology                        |
 |-----------|-----------------------------------|
 | Backend   | Python · FastAPI · uvicorn        |
-| AI        | Ollama · qwen2.5:7b (local)       |
+| AI        | Ollama · qwen2.5:14b (local)       |
 | News      | RSS feeds · feedparser            |
 | Scraping  | trafilatura                       |
 | Frontend  | HTML · Tailwind CSS · Vanilla JS  |

@@ -144,7 +144,7 @@ RSS_FEEDS = {
 }
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "qwen2.5:7b"
+MODEL = "qwen2.5:14b"
 
 STOPWORDS = {
     "a","an","the","in","on","at","to","for","of","and","or","but","is","are",
