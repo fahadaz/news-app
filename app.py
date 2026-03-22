@@ -5,6 +5,7 @@ import sqlite3
 import time
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
 
 import feedparser
 import httpx
@@ -142,6 +143,50 @@ RSS_FEEDS = {
         ("The Economist", "https://www.economist.com/finance-and-economics/rss.xml"),
     ],
 }
+
+DOMAIN_SOURCE = {
+    'techcrunch.com': 'TechCrunch', 'theverge.com': 'The Verge',
+    'arstechnica.com': 'Ars Technica', 'wired.com': 'Wired', 'engadget.com': 'Engadget',
+    'npr.org': 'NPR', 'washingtonpost.com': 'Washington Post', 'nbcnews.com': 'NBC News',
+    'cbsnews.com': 'CBS News', 'theatlantic.com': 'The Atlantic',
+    'bbc.co.uk': 'BBC World', 'bbc.com': 'BBC World', 'reuters.com': 'Reuters',
+    'aljazeera.com': 'Al Jazeera', 'theguardian.com': 'The Guardian', 'france24.com': 'France 24',
+    'dawn.com': 'Dawn', 'thenews.com.pk': 'The News International',
+    'tribune.com.pk': 'Express Tribune', 'geo.tv': 'Geo News', 'arynews.tv': 'ARY News',
+    'nasa.gov': 'NASA', 'scientificamerican.com': 'Scientific American',
+    'newscientist.com': 'New Scientist', 'sciencedaily.com': 'Science Daily', 'nature.com': 'Nature',
+    'variety.com': 'Variety', 'hollywoodreporter.com': 'Hollywood Reporter',
+    'deadline.com': 'Deadline', 'rollingstone.com': 'Rolling Stone', 'ew.com': 'Entertainment Weekly',
+    'ft.com': 'Financial Times', 'cnbc.com': 'CNBC', 'yahoo.com': 'Yahoo Finance',
+    'economist.com': 'The Economist',
+}
+
+LEANING_SCORE = {
+    'far left': -3, 'left': -2, 'center-left': -1, 'center': 0,
+    'center-right': 1, 'right': 2, 'far right': 3,
+}
+
+
+def _score_to_leaning(score: float) -> str:
+    if score <= -2.5: return 'Far Left'
+    if score <= -1.5: return 'Left'
+    if score <= -0.5: return 'Center-Left'
+    if score <=  0.5: return 'Center'
+    if score <=  1.5: return 'Center-Right'
+    if score <=  2.5: return 'Right'
+    return 'Far Right'
+
+
+def _url_to_source(url: str) -> str:
+    try:
+        host = (urlparse(url).hostname or '').replace('www.', '')
+        for domain, name in DOMAIN_SOURCE.items():
+            if host == domain or host.endswith('.' + domain):
+                return name
+    except Exception:
+        pass
+    return ''
+
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL = "qwen2.5:14b"
@@ -503,6 +548,65 @@ async def credibility(url: str, extra_urls: str = "", title: str = "", descripti
             yield f"Score: 0\nVerdict: Unreliable\nReasons:\n• Error: {e}"
 
     return StreamingResponse(stream(), media_type="text/plain")
+
+
+@app.get("/api/bias-stats")
+async def bias_stats():
+    """Aggregate cached bias analyses into per-source leaning scores."""
+    with sqlite3.connect(DB_PATH) as con:
+        rows = con.execute(
+            "SELECT key, content FROM ollama_cache WHERE key LIKE 'bias:%'"
+        ).fetchall()
+
+    source_scores: dict[str, list[int]] = {}
+    for key, content in rows:
+        urls = key[5:].split(',')
+        source = next((s for u in urls for s in [_url_to_source(u)] if s), '')
+        if not source:
+            continue
+        m = re.search(r'Leaning:\s*(.+)', content, re.IGNORECASE)
+        if not m:
+            continue
+        score = LEANING_SCORE.get(m.group(1).strip().lower())
+        if score is None:
+            continue
+        source_scores.setdefault(source, []).append(score)
+
+    result = []
+    for source, scores in sorted(source_scores.items(), key=lambda x: sum(x[1]) / len(x[1])):
+        avg = sum(scores) / len(scores)
+        result.append({
+            'source': source,
+            'score': round(avg, 2),
+            'count': len(scores),
+            'leaning': _score_to_leaning(avg),
+        })
+    return JSONResponse(result)
+
+
+@app.get("/api/feed-health")
+async def feed_health():
+    """Return fetch status and age for all 35 RSS feeds."""
+    now = time.time()
+    with sqlite3.connect(DB_PATH) as con:
+        rows = con.execute("SELECT url, fetched_at FROM feed_cache").fetchall()
+    fetched = {url: fa for url, fa in rows}
+
+    result = {}
+    for category, feeds in RSS_FEEDS.items():
+        result[category] = []
+        for source, url in feeds:
+            age = int(now - fetched[url]) if url in fetched else None
+            if age is None:
+                status = 'not_fetched'
+            elif age < 300:
+                status = 'fresh'
+            elif age < 900:
+                status = 'ok'
+            else:
+                status = 'stale'
+            result[category].append({'source': source, 'status': status, 'age_seconds': age})
+    return JSONResponse(result)
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")

@@ -884,12 +884,16 @@
       </div>`;
 
       const categories = ['tech','us','world','finance','pakistan','science','entertainment'];
-      await Promise.all(categories.map(async cat => {
-        try {
-          const res = await fetch(`/api/news?category=${cat}`);
-          toolsData[cat] = await res.json();
-        } catch { toolsData[cat] = []; }
-      }));
+      await Promise.all([
+        ...categories.map(async cat => {
+          try {
+            const res = await fetch(`/api/news?category=${cat}`);
+            toolsData[cat] = await res.json();
+          } catch { toolsData[cat] = []; }
+        }),
+        fetch('/api/bias-stats').then(r => r.json()).then(d => { toolsData.biasStats = d; }).catch(() => { toolsData.biasStats = []; }),
+        fetch('/api/feed-health').then(r => r.json()).then(d => { toolsData.feedHealth = d; }).catch(() => { toolsData.feedHealth = {}; }),
+      ]);
 
       panel.innerHTML = `<div class="space-y-8">
         ${toolSection('bubbleCloud', 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z',
@@ -903,16 +907,30 @@
         ${toolSection('forceGraph', 'M13 10V3L4 14h7v7l9-11h-7z',
           'bg-indigo-100','text-indigo-500','Topic Network',
           'Keywords connected by co-occurrence in the same article. Drag nodes to explore, click to filter.')}
-        ${toolSection('storyClusters', 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
-          'bg-emerald-100','text-emerald-500','Cross-Tab Story Clusters',
-          'Stories appearing in 2 or more tabs — same event covered from multiple angles.',
+        ${toolSection('sourceBias', 'M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3',
+          'bg-rose-100','text-rose-500','Source Bias Comparison',
+          'Political leaning of each source based on cached AI bias analyses. Open bias panels on articles first to populate data.')}
+        ${toolSection('entityCloud', 'M7 20l4-16m2 16l4-16M6 9h14M4 15h14',
+          'bg-teal-100','text-teal-500','Named Entity Cloud',
+          'People, organisations, and places extracted from article headlines — sized by frequency. Click to filter.',
+          'flex flex-wrap items-center justify-center gap-1.5 py-2 min-h-[100px]')}
+        ${toolSection('feedHealth', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+          'bg-green-100','text-green-500','Feed Health Monitor',
+          'Last-fetch status and age for all 35 RSS feeds across 7 categories.',
+          'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6')}
+        ${toolSection('headlineComp', 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
+          'bg-orange-100','text-orange-500','Headline Comparison',
+          'Same story covered by 3+ different sources — see how each outlet frames the same event.',
           'grid grid-cols-1 md:grid-cols-2 gap-4')}
       </div>`;
 
       renderBubbleCloud();
       renderHeatMap();
       renderForceGraph();
-      renderStoryClusters();
+      renderSourceBias();
+      renderNamedEntityCloud();
+      renderFeedHealth();
+      renderHeadlineComparison();
     }
 
     /* ── 1. Bubble Cloud ── */
@@ -1056,36 +1074,136 @@
       });
     }
 
-    /* ── 4. Story Clusters ── */
+    /* ── 4. Source Bias Comparison ── */
 
-    function renderStoryClusters() {
-      const allArticles = [];
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        groups.forEach(g => g.articles.forEach(a => allArticles.push({ ...a, tab })));
-      });
-      const groups   = jaccardGroup(allArticles);
-      const crossTab = groups.filter(g => new Set(g.map(a => a.tab)).size >= 2).slice(0, 12);
-      const el = document.getElementById('storyClusters');
-      if (!crossTab.length) {
-        el.innerHTML = '<p class="text-slate-400 text-sm col-span-2 text-center py-8">No cross-tab clusters found — try refreshing the feeds.</p>';
+    function renderSourceBias() {
+      const el = document.getElementById('sourceBias');
+      const data = toolsData.biasStats || [];
+      if (!data.length) {
+        el.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">No bias data cached yet — open the Bias panel on a few articles, then reload Tools.</p>';
         return;
       }
-      el.innerHTML = crossTab.map(group => {
-        const tabs    = [...new Set(group.map(a => a.tab))];
-        const tabBadges = tabs.map(t =>
-          `<span class="text-[0.65rem] font-bold uppercase px-2 py-0.5 rounded-full border ${TAB_COLORS[t]}">${TAB_LABELS[t]}</span>`
-        ).join('');
-        const srcBadges = group.slice(0, 4).map(a =>
-          `<span class="text-[0.65rem] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">${a.source}</span>`
-        ).join('');
+      const labels = ['Far Left', 'Left', 'Ctr-Left', 'Center', 'Ctr-Right', 'Right', 'Far Right'];
+      const dotColor = s => s < -1.5 ? '#3b82f6' : s > 1.5 ? '#ef4444' : '#64748b';
+      el.innerHTML = `
+        <div class="mb-4">
+          <div class="bias-bar w-full mb-1"></div>
+          <div class="flex justify-between text-[0.65rem] text-slate-400 px-0.5">
+            ${labels.map(l => `<span>${l}</span>`).join('')}
+          </div>
+        </div>
+        <div class="space-y-2.5">
+          ${data.map(d => {
+            const pct = ((d.score + 3) / 6 * 100).toFixed(1);
+            return `<div class="flex items-center gap-3">
+              <span class="w-36 text-xs font-semibold text-slate-700 text-right shrink-0 truncate">${d.source}</span>
+              <div class="flex-1 relative h-1 bg-slate-100 rounded-full">
+                <div class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white shadow"
+                     style="left:calc(${pct}% - 6px);background:${dotColor(d.score)}"></div>
+              </div>
+              <span class="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border bg-slate-50 text-slate-600 border-slate-200 w-24 text-center shrink-0">${d.leaning}</span>
+              <span class="text-xs text-slate-400 w-6 text-right shrink-0">${d.count}×</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    /* ── 5. Named Entity Cloud ── */
+
+    function renderNamedEntityCloud() {
+      const el = document.getElementById('entityCloud');
+      const freq = {}, tabFreq = {};
+      const re = /\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)+)\b/g;
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        if (!Array.isArray(groups)) return;
+        groups.forEach(g => g.articles.forEach(a => {
+          for (const m of (a.title || '').matchAll(re)) {
+            const ent = m[1];
+            if (ent.length < 4) continue;
+            freq[ent] = (freq[ent] || 0) + 1;
+            if (!tabFreq[ent]) tabFreq[ent] = {};
+            tabFreq[ent][tab] = (tabFreq[ent][tab] || 0) + 1;
+          }
+        }));
+      });
+      const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 80);
+      if (!top.length) {
+        el.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">No named entities found.</p>';
+        return;
+      }
+      const max = top[0][1];
+      el.innerHTML = top.map(([ent, count]) => {
+        const size = (10 + (count / max) * 20).toFixed(1);
+        const tab  = Object.entries(tabFreq[ent]).sort((a, b) => b[1] - a[1])[0][0];
+        const color = TAB_COLORS[tab] || 'bg-slate-100 text-slate-700 border-slate-300';
+        const filter = ent.split(' ')[0].toLowerCase().replace(/'/g, "\\'");
+        return `<button onclick="jumpToTabWithFilter('${tab}','${filter}')"
+          class="px-2.5 py-1 rounded-full border font-semibold ${color} hover:scale-110 hover:shadow-sm transition-all"
+          title="${count} articles · ${TAB_LABELS[tab]}"
+          style="font-size:${size}px">${ent}</button>`;
+      }).join('');
+    }
+
+    /* ── 6. Feed Health Monitor ── */
+
+    function renderFeedHealth() {
+      const el = document.getElementById('feedHealth');
+      const data = toolsData.feedHealth || {};
+      if (!Object.keys(data).length) {
+        el.innerHTML = '<p class="text-slate-400 text-sm text-center py-8 col-span-3">Feed health data unavailable.</p>';
+        return;
+      }
+      const statusCls = {
+        fresh:       'bg-emerald-100 text-emerald-700 border-emerald-200',
+        ok:          'bg-amber-100 text-amber-700 border-amber-200',
+        stale:       'bg-orange-100 text-orange-700 border-orange-200',
+        not_fetched: 'bg-slate-100 text-slate-400 border-slate-200',
+      };
+      const fmtAge = s => s === null ? 'never' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m` : `${Math.floor(s/3600)}h`;
+      el.innerHTML = Object.entries(data).map(([cat, feeds]) => `
+        <div class="mb-4">
+          <h4 class="text-[0.65rem] font-bold text-slate-500 uppercase tracking-wider mb-2">${TAB_LABELS[cat] || cat}</h4>
+          <div class="space-y-1.5">
+            ${feeds.map(f => `
+              <div class="flex items-center gap-2">
+                <span class="flex-1 text-xs text-slate-700 font-medium truncate">${f.source}</span>
+                <span class="text-[0.65rem] font-semibold px-1.5 py-0.5 rounded-full border ${statusCls[f.status] || statusCls.not_fetched}">${f.status}</span>
+                <span class="text-[0.65rem] text-slate-400 w-8 text-right">${fmtAge(f.age_seconds)}</span>
+              </div>`).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    /* ── 7. Headline Comparison ── */
+
+    function renderHeadlineComparison() {
+      const el = document.getElementById('headlineComp');
+      const allArticles = [];
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        if (!Array.isArray(groups)) return;
+        groups.forEach(g => g.articles.forEach(a => allArticles.push({ ...a, tab })));
+      });
+      const groups = jaccardGroup(allArticles);
+      const multi  = groups.filter(g => new Set(g.map(a => a.source)).size >= 3).slice(0, 10);
+      if (!multi.length) {
+        el.innerHTML = '<p class="text-slate-400 text-sm col-span-2 text-center py-8">No stories covered by 3+ sources found — try refreshing feeds.</p>';
+        return;
+      }
+      el.innerHTML = multi.map(group => {
+        const tabs = [...new Set(group.map(a => a.tab))];
         return `<div class="bg-slate-50 rounded-xl border border-slate-200 p-4 hover:border-indigo-200 transition-colors">
-          <div class="flex flex-wrap gap-1 mb-2">${tabBadges}</div>
-          <a href="${group[0].url}" target="_blank" rel="noopener"
-             class="text-slate-800 font-semibold text-sm leading-snug hover:text-indigo-600 transition-colors line-clamp-2 block mb-2">
-            ${group[0].title}
-          </a>
-          <div class="flex flex-wrap gap-1">${srcBadges}</div>
-          ${group.length > 1 ? `<p class="text-xs text-slate-400 mt-2">${group.length} sources covering this story</p>` : ''}
+          <div class="flex flex-wrap gap-1 mb-3">
+            ${tabs.map(t => `<span class="text-[0.65rem] font-bold uppercase px-2 py-0.5 rounded-full border ${TAB_COLORS[t]}">${TAB_LABELS[t]}</span>`).join('')}
+          </div>
+          <div class="space-y-2">
+            ${group.slice(0, 5).map(a => `
+              <div class="flex items-start gap-2">
+                <span class="text-[0.65rem] font-semibold px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 shrink-0 mt-0.5 whitespace-nowrap">${a.source}</span>
+                <a href="${a.url}" target="_blank" rel="noopener"
+                   class="text-xs text-slate-700 hover:text-indigo-600 transition-colors leading-snug">${a.title}</a>
+              </div>`).join('')}
+          </div>
+          ${group.length > 5 ? `<p class="text-xs text-slate-400 mt-2">+${group.length - 5} more sources</p>` : ''}
         </div>`;
       }).join('');
     }
