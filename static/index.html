@@ -812,13 +812,38 @@
       pakistan: 'Pakistan', science: 'Science', entertainment: 'Entertainment',
     };
     const JS_STOPWORDS = new Set([
-      'a','an','the','in','on','at','to','for','of','and','or','but','is','are',
-      'was','were','be','been','has','have','had','do','does','did','will','would',
-      'could','should','may','might','with','from','by','as','it','its','that',
-      'this','these','those','how','what','why','when','who','which','new','says',
-      'say','said','report','reports','after','over','about','up','out','get',
-      'gets','into','than','more','their','there','here','just','now','can','us',
-      'amid','ahead','back','set','first','two','three','one','i','s',
+      // articles, prepositions, conjunctions
+      'a','an','the','in','on','at','to','for','of','and','or','but','with','from',
+      'by','as','into','than','amid','ahead','about','over','after','out','up',
+      // auxiliary / common verbs
+      'is','are','was','were','be','been','has','have','had','do','does','did',
+      'will','would','could','should','may','might','get','gets','set',
+      // pronouns
+      'it','its','that','this','these','those','their','there','here','they','them',
+      'he','she','him','her','his','we','our','you','your','i','me','my','us',
+      // question words
+      'how','what','why','when','who','which',
+      // reporting verbs / news filler
+      'say','says','said','report','reports','warns','warn','told','tell','tells',
+      // common but meaningless in topics
+      'new','just','now','can','back','first','two','three','one','s',
+      // vague adjectives
+      'big','top','best','old','key','major','main','high','low','real','full',
+      'own','good','bad','great','next','last','late','early','long','short',
+      // generic verbs
+      'want','wants','die','dies','hit','hits','ban','bans','seek','seeks',
+      'face','faces','push','pushes','call','calls','show','shows','plan','plans',
+      'win','wins','lose','lost','make','makes','take','takes','need','needs',
+      'help','helps','give','gives','keep','keeps','let','run','runs','come',
+      'comes','look','looks','find','finds','know','thinks','think','talk',
+      // adverbs / conjunctions
+      'ever','never','still','also','already','yet','again','even','really',
+      'against','though','while','where','across','without','within','between',
+      // quantifiers
+      'all','both','each','every','any','few','much','most','some','many',
+      // time / quantity nouns
+      'year','years','week','weeks','day','days','time','month','months',
+      'number','way','thing','things','part','parts',
     ]);
 
     /* ── Tools helpers ── */
@@ -1021,7 +1046,7 @@
             }
         }));
       });
-      const topKws = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 35).map(([k]) => k);
+      const topKws = Object.entries(freq).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 35).map(([k]) => k);
       const kwSet  = new Set(topKws);
       const nodes  = topKws.map(id => ({
         id, freq: freq[id],
