@@ -1,10 +1,10 @@
 # News Digest
 
-A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categories, groups related stories together, and uses a local Ollama model to generate AI-powered summaries, bias analysis, and credibility scores — no cloud, no API keys.
+A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categories, groups related stories together, and uses a local Ollama model to generate AI-powered summaries, bias analysis, and credibility scores. Includes a Tools tab with interactive visualisations — no cloud, no API keys.
 
 ## Features
 
-- **7 tabs**: Tech, US News, World News, Finance, Science, Pakistan, Entertainment — each with a shareable URL
+- **8 tabs**: Tech, US News, World News, Finance, Science, Pakistan, Entertainment, and Tools — each with a shareable URL
 - Pulls from 5 RSS feeds per category (35 sources total)
 - Groups articles covering the same story across multiple sources into one card
 - Displays the article's lead image after the headline
@@ -17,7 +17,9 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - Real-time search bar and sort options (date, source count, source name)
 - Lazy AI analysis — Ollama only runs on cards as they scroll into view
 - 3-layer SQLite cache — content, feeds, and Ollama outputs all persist across restarts
+- Clickable topic tags — click any tag to hide non-matching articles instantly
 - 2-column card layout
+- **Tools tab** with four cross-tab intelligence views (see below)
 - Runs entirely on your machine using Ollama + qwen2.5:14b
 
 ## News Sources
@@ -70,6 +72,7 @@ http://localhost:8000
 | `/pakistan` | Pakistan News |
 | `/science` | Science |
 | `/entertainment` | Entertainment |
+| `/tools` | News Intelligence Tools |
 
 Tabs update the browser URL on click, support browser back/forward, and can be bookmarked or shared directly.
 
@@ -86,6 +89,19 @@ Tabs update the browser URL on click, support browser back/forward, and can be b
 | `E` | Entertainment |
 | `R` | Refresh |
 | `/` | Focus search bar |
+
+## Tools Tab
+
+Accessible at `/tools` — fetches all 7 categories simultaneously and renders four visualisations:
+
+| Tool | Description |
+|------|-------------|
+| **Topic Bubble Cloud** | Top 60 keywords across all tabs, sized by frequency, coloured by dominant tab — click to jump and filter |
+| **Coverage Heat Map** | 7 tabs × top 15 keywords grid — cell darkness shows article density, click to jump to that tab |
+| **Topic Network** | D3 force-directed graph of co-occurring keywords — drag nodes, click to filter |
+| **Cross-Tab Story Clusters** | Articles from 2+ tabs covering the same story, grouped by keyword similarity |
+
+All visualisations are client-side — no extra backend calls beyond the standard `/api/news` endpoints.
 
 ## API Endpoints
 
@@ -118,13 +134,13 @@ Other optimisations:
 
 ## Stack
 
-| Layer     | Technology                        |
-|-----------|-----------------------------------|
-| Backend   | Python · FastAPI · uvicorn        |
-| AI        | Ollama · qwen2.5:14b (local)       |
-| News      | RSS feeds · feedparser            |
-| Scraping  | trafilatura                       |
-| Frontend  | HTML · Tailwind CSS · Vanilla JS  |
+| Layer     | Technology                              |
+|-----------|-----------------------------------------|
+| Backend   | Python · FastAPI · uvicorn              |
+| AI        | Ollama · qwen2.5:14b (local)            |
+| News      | RSS feeds · feedparser                  |
+| Scraping  | trafilatura                             |
+| Frontend  | HTML · Tailwind CSS · Vanilla JS · D3.js |
 
 ## Project Structure
 
@@ -135,5 +151,5 @@ news_app/
 ├── requirements.txt    # Python dependencies
 ├── run.sh              # One-command startup script (creates venv, installs deps, starts server)
 └── static/
-    └── index.html      # Frontend — tabs, search, sort, keyboard shortcuts, lazy AI analysis
+    └── index.html      # Frontend — tabs, search, sort, tag filter, keyboard shortcuts, lazy AI analysis, Tools visualisations
 ```
