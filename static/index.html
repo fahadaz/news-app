@@ -938,6 +938,7 @@
     function renderBubbleCloud() {
       const freq = {}, tabFreq = {};
       Object.entries(toolsData).forEach(([tab, groups]) => {
+        if (!Array.isArray(groups)) return;
         groups.forEach(g => g.articles.forEach(a => {
           titleKeywords(a.title).forEach(kw => {
             freq[kw] = (freq[kw] || 0) + 1;
@@ -967,6 +968,7 @@
       const freq = {}, tabKw = {};
       categories.forEach(t => { tabKw[t] = {}; });
       Object.entries(toolsData).forEach(([tab, groups]) => {
+        if (!Array.isArray(groups)) return;
         groups.forEach(g => g.articles.forEach(a => {
           titleKeywords(a.title).forEach(kw => {
             freq[kw] = (freq[kw] || 0) + 1;
@@ -1006,6 +1008,7 @@
       el.style.height = '480px'; el.innerHTML = '';
       const freq = {}, tabDom = {}, cooccur = {};
       Object.entries(toolsData).forEach(([tab, groups]) => {
+        if (!Array.isArray(groups)) return;
         groups.forEach(g => g.articles.forEach(a => {
           const kws = titleKeywords(a.title);
           kws.forEach(kw => {
