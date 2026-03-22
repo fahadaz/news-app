@@ -1115,9 +1115,8 @@
       const el = document.getElementById('entityCloud');
       const freq = {}, tabFreq = {};
       const re = /\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)+)\b/g;
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        if (!Array.isArray(groups)) return;
-        groups.forEach(g => g.articles.forEach(a => {
+      NEWS_CATS.forEach(tab => {
+        (toolsData[tab] || []).forEach(g => (g.articles || []).forEach(a => {
           for (const m of (a.title || '').matchAll(re)) {
             const ent = m[1];
             if (ent.length < 4) continue;
@@ -1180,9 +1179,8 @@
     function renderHeadlineComparison() {
       const el = document.getElementById('headlineComp');
       const allArticles = [];
-      Object.entries(toolsData).forEach(([tab, groups]) => {
-        if (!Array.isArray(groups)) return;
-        groups.forEach(g => g.articles.forEach(a => allArticles.push({ ...a, tab })));
+      NEWS_CATS.forEach(tab => {
+        (toolsData[tab] || []).forEach(g => (g.articles || []).forEach(a => allArticles.push({ ...a, tab })));
       });
       const groups = jaccardGroup(allArticles);
       const multi  = groups.filter(g => new Set(g.map(a => a.source)).size >= 3).slice(0, 10);
