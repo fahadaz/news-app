@@ -38,6 +38,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 
 - Python 3.9+
 - [Ollama](https://ollama.com) installed and running with `qwen2.5:14b` pulled
+- [Redis](https://redis.io) installed and running
 
 ## Setup
 
@@ -48,13 +49,19 @@ brew services start ollama
 ollama pull qwen2.5:14b
 ```
 
-**2. Run the app**
+**2. Install and start Redis**
+```bash
+brew install redis
+brew services start redis
+```
+
+**3. Run the app**
 ```bash
 cd news_app
 ./run.sh
 ```
 
-The script creates a virtual environment, installs dependencies, and starts the server.
+The script creates a virtual environment, installs dependencies, checks that Redis is running, and starts the server.
 
 **3. Open in browser**
 ```
@@ -122,13 +129,13 @@ All analysis endpoints accept optional `extra_urls`, `title`, and `description` 
 
 ## Performance & Caching
 
-Three layers of SQLite caching (`cache.db`) survive server restarts:
+Three layers of Redis caching survive server restarts:
 
-| Cache | TTL | What it stores |
-|-------|-----|----------------|
-| `content_cache` | 5 min | Extracted article text per URL — shared across all 4 analysis endpoints |
-| `feed_cache` | 15 min | Parsed RSS entries per feed — sends `ETag`/`Last-Modified` conditional headers on re-fetch; skips re-parsing on `304 Not Modified` |
-| `ollama_cache` | 4 hours | Ollama outputs (topics, summary, bias, credibility) keyed by endpoint + sorted URLs — cache hits return instantly with no Ollama call |
+| Cache | Redis key | TTL | What it stores |
+|-------|-----------|-----|----------------|
+| Content | `content:{url}` | 5 min | Extracted article text per URL — shared across all 4 analysis endpoints |
+| Feed | `feed:{url}` | 24 h key · 15 min freshness | Parsed RSS entries + `ETag`/`Last-Modified` — sends conditional headers on re-fetch; skips re-parsing on `304 Not Modified` |
+| Ollama | `ollama:{endpoint}:{urls}` | 4 hours | Ollama outputs (topics, summary, bias, credibility) — cache hits return instantly with no Ollama call |
 
 Other optimisations:
 - **Shared HTTP client**: a single `httpx.AsyncClient` reused across all Ollama requests
@@ -143,6 +150,7 @@ Other optimisations:
 |-----------|-----------------------------------------|
 | Backend   | Python · FastAPI · uvicorn              |
 | AI        | Ollama · qwen2.5:14b (local)            |
+| Cache     | Redis                                   |
 | News      | RSS feeds · feedparser                  |
 | Scraping  | trafilatura                             |
 | Frontend  | HTML · Tailwind CSS · Vanilla JS · D3.js |
@@ -151,10 +159,9 @@ Other optimisations:
 
 ```
 news_app/
-├── app.py              # FastAPI backend — RSS fetching, grouping, caching, AI endpoints
-├── cache.db            # SQLite cache — created automatically on first run
+├── app.py              # FastAPI backend — RSS fetching, grouping, Redis caching, AI endpoints
 ├── requirements.txt    # Python dependencies
-├── run.sh              # One-command startup script (creates venv, installs deps, starts server)
+├── run.sh              # One-command startup script (checks Redis, creates venv, installs deps, starts server)
 └── static/
     └── index.html      # Frontend — tabs, search, sort, tag filter, keyboard shortcuts, lazy AI analysis, Tools visualisations
 ```
