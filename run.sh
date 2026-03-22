@@ -3,6 +3,13 @@ set -e
 
 cd "$(dirname "$0")"
 
+# Ensure Redis is running
+if ! redis-cli ping > /dev/null 2>&1; then
+  echo "Starting Redis..."
+  brew services start redis
+  sleep 1
+fi
+
 # Create venv if it doesn't exist
 if [ ! -d ".venv" ]; then
   echo "Creating virtual environment..."
@@ -15,7 +22,7 @@ echo "Installing dependencies..."
 pip install -q -r requirements.txt
 
 echo ""
-echo "  Tech News Digest"
+echo "  News Digest"
 echo "  Running at http://localhost:8000"
 echo ""
 

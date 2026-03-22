@@ -1,7 +1,6 @@
 import asyncio
 import json
 import re
-import sqlite3
 import time
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
@@ -9,65 +8,45 @@ from urllib.parse import urlparse
 
 import feedparser
 import httpx
+import redis
+import redis.asyncio as aioredis
 import trafilatura
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 executor = ThreadPoolExecutor(max_workers=20)
-http_client: httpx.AsyncClient
+http_client:       httpx.AsyncClient
+redis_client:      aioredis.Redis
+redis_sync_client: redis.Redis
 
-CACHE_TTL = 300  # seconds
-DB_PATH = "cache.db"
+CACHE_TTL        = 300        # content cache TTL: 5 min
+FEED_CACHE_TTL   = 900        # RSS freshness window: 15 min
+FEED_KEY_TTL     = 86400      # Redis key lifetime for feed data: 24 h (preserves ETag)
+OLLAMA_CACHE_TTL = 3600 * 4   # Ollama output TTL: 4 hours
+
+REDIS_URL  = "redis://localhost:6379/0"
+OLLAMA_URL = "http://localhost:11434/api/generate"
+MODEL      = "qwen2.5:14b"
 
 
-FEED_CACHE_TTL   = 900        # 15 minutes
-OLLAMA_CACHE_TTL = 3600 * 4  # 4 hours
-
-
-def _init_cache():
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute(
-            "CREATE TABLE IF NOT EXISTS content_cache "
-            "(url TEXT PRIMARY KEY, content TEXT, fetched_at REAL)"
-        )
-        con.execute(
-            "CREATE TABLE IF NOT EXISTS feed_cache "
-            "(url TEXT PRIMARY KEY, entries TEXT, etag TEXT, last_modified TEXT, fetched_at REAL)"
-        )
-        con.execute(
-            "CREATE TABLE IF NOT EXISTS ollama_cache "
-            "(key TEXT PRIMARY KEY, content TEXT, fetched_at REAL)"
-        )
-        con.commit()
-
+# ── Redis cache helpers ──────────────────────────────────────────────────────
 
 def _ollama_key(endpoint: str, url: str, extra_urls: str) -> str:
     urls = sorted([url] + [u.strip() for u in extra_urls.split(",") if u.strip()])
     return f"{endpoint}:{','.join(urls)}"
 
 
-def _get_ollama_cache(key: str) -> str | None:
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        row = con.execute(
-            "SELECT content, fetched_at FROM ollama_cache WHERE key = ?", (key,)
-        ).fetchone()
-    if row and time.time() - row[1] < OLLAMA_CACHE_TTL:
-        return row[0]
-    return None
+async def _get_ollama_cache(key: str) -> str | None:
+    val = await redis_client.get(f"ollama:{key}")
+    return val.decode() if val else None
 
 
-def _set_ollama_cache(key: str, content: str):
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute(
-            "INSERT OR REPLACE INTO ollama_cache VALUES (?, ?, ?)",
-            (key, content, time.time())
-        )
-        con.commit()
+async def _set_ollama_cache(key: str, content: str):
+    await redis_client.setex(f"ollama:{key}", OLLAMA_CACHE_TTL, content)
 
+
+# ── Background refresh ───────────────────────────────────────────────────────
 
 async def _background_refresh():
     while True:
@@ -80,17 +59,24 @@ async def _background_refresh():
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
+# ── App lifespan ─────────────────────────────────────────────────────────────
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _init_cache()
-    global http_client
-    http_client = httpx.AsyncClient(timeout=90)
+    global http_client, redis_client, redis_sync_client
+    http_client       = httpx.AsyncClient(timeout=90)
+    redis_client      = aioredis.from_url(REDIS_URL, decode_responses=False)
+    redis_sync_client = redis.from_url(REDIS_URL, decode_responses=False)
     asyncio.create_task(_background_refresh())
     yield
     await http_client.aclose()
+    await redis_client.aclose()
+    redis_sync_client.close()
 
 
 app = FastAPI(lifespan=lifespan)
+
+# ── RSS feeds ────────────────────────────────────────────────────────────────
 
 RSS_FEEDS = {
     "tech": [
@@ -101,11 +87,11 @@ RSS_FEEDS = {
         ("Engadget",     "https://www.engadget.com/rss.xml"),
     ],
     "us": [
-        ("NPR",               "https://feeds.npr.org/1001/rss.xml"),
-        ("Washington Post",   "https://feeds.washingtonpost.com/rss/politics"),
-        ("NBC News",          "https://feeds.nbcnews.com/nbcnews/public/news"),
-        ("CBS News",          "https://www.cbsnews.com/latest/rss/main"),
-        ("The Atlantic",      "https://www.theatlantic.com/feed/all/"),
+        ("NPR",             "https://feeds.npr.org/1001/rss.xml"),
+        ("Washington Post", "https://feeds.washingtonpost.com/rss/politics"),
+        ("NBC News",        "https://feeds.nbcnews.com/nbcnews/public/news"),
+        ("CBS News",        "https://www.cbsnews.com/latest/rss/main"),
+        ("The Atlantic",    "https://www.theatlantic.com/feed/all/"),
     ],
     "world": [
         ("BBC World",    "http://feeds.bbci.co.uk/news/world/rss.xml"),
@@ -115,50 +101,58 @@ RSS_FEEDS = {
         ("France 24",    "https://www.france24.com/en/rss"),
     ],
     "pakistan": [
-        ("Dawn",                "https://www.dawn.com/feeds/home"),
+        ("Dawn",                   "https://www.dawn.com/feeds/home"),
         ("The News International", "https://www.thenews.com.pk/rss/1/1"),
-        ("Express Tribune",     "https://tribune.com.pk/feed"),
-        ("Geo News",            "https://www.geo.tv/rss/1/1"),
-        ("ARY News",            "https://arynews.tv/feed/"),
+        ("Express Tribune",        "https://tribune.com.pk/feed"),
+        ("Geo News",               "https://www.geo.tv/rss/1/1"),
+        ("ARY News",               "https://arynews.tv/feed/"),
     ],
     "science": [
-        ("NASA",                 "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
-        ("Scientific American",  "https://rss.sciam.com/ScientificAmerican-Global"),
-        ("New Scientist",        "https://www.newscientist.com/feed/home/"),
-        ("Science Daily",        "https://www.sciencedaily.com/rss/all.xml"),
-        ("Nature",               "https://www.nature.com/nature.rss"),
+        ("NASA",                "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
+        ("Scientific American", "https://rss.sciam.com/ScientificAmerican-Global"),
+        ("New Scientist",       "https://www.newscientist.com/feed/home/"),
+        ("Science Daily",       "https://www.sciencedaily.com/rss/all.xml"),
+        ("Nature",              "https://www.nature.com/nature.rss"),
     ],
     "entertainment": [
-        ("Variety",               "https://variety.com/feed/"),
-        ("Hollywood Reporter",    "https://www.hollywoodreporter.com/feed/"),
-        ("Deadline",              "https://deadline.com/feed/"),
-        ("Rolling Stone",         "https://www.rollingstone.com/feed/"),
-        ("Entertainment Weekly",  "https://ew.com/feed/"),
+        ("Variety",              "https://variety.com/feed/"),
+        ("Hollywood Reporter",   "https://www.hollywoodreporter.com/feed/"),
+        ("Deadline",             "https://deadline.com/feed/"),
+        ("Rolling Stone",        "https://www.rollingstone.com/feed/"),
+        ("Entertainment Weekly", "https://ew.com/feed/"),
     ],
     "finance": [
         ("Financial Times", "https://www.ft.com/rss/home"),
-        ("CNBC",          "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
-        ("Reuters Biz",   "https://feeds.reuters.com/reuters/businessNews"),
-        ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
-        ("The Economist", "https://www.economist.com/finance-and-economics/rss.xml"),
+        ("CNBC",            "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
+        ("Reuters Biz",     "https://feeds.reuters.com/reuters/businessNews"),
+        ("Yahoo Finance",   "https://finance.yahoo.com/news/rssindex"),
+        ("The Economist",   "https://www.economist.com/finance-and-economics/rss.xml"),
     ],
 }
 
+# ── Source / bias helpers ────────────────────────────────────────────────────
+
 DOMAIN_SOURCE = {
-    'techcrunch.com': 'TechCrunch', 'theverge.com': 'The Verge',
-    'arstechnica.com': 'Ars Technica', 'wired.com': 'Wired', 'engadget.com': 'Engadget',
-    'npr.org': 'NPR', 'washingtonpost.com': 'Washington Post', 'nbcnews.com': 'NBC News',
-    'cbsnews.com': 'CBS News', 'theatlantic.com': 'The Atlantic',
-    'bbc.co.uk': 'BBC World', 'bbc.com': 'BBC World', 'reuters.com': 'Reuters',
-    'aljazeera.com': 'Al Jazeera', 'theguardian.com': 'The Guardian', 'france24.com': 'France 24',
-    'dawn.com': 'Dawn', 'thenews.com.pk': 'The News International',
-    'tribune.com.pk': 'Express Tribune', 'geo.tv': 'Geo News', 'arynews.tv': 'ARY News',
-    'nasa.gov': 'NASA', 'scientificamerican.com': 'Scientific American',
-    'newscientist.com': 'New Scientist', 'sciencedaily.com': 'Science Daily', 'nature.com': 'Nature',
-    'variety.com': 'Variety', 'hollywoodreporter.com': 'Hollywood Reporter',
-    'deadline.com': 'Deadline', 'rollingstone.com': 'Rolling Stone', 'ew.com': 'Entertainment Weekly',
-    'ft.com': 'Financial Times', 'cnbc.com': 'CNBC', 'yahoo.com': 'Yahoo Finance',
-    'economist.com': 'The Economist',
+    'techcrunch.com': 'TechCrunch',       'theverge.com': 'The Verge',
+    'arstechnica.com': 'Ars Technica',    'wired.com': 'Wired',
+    'engadget.com': 'Engadget',
+    'npr.org': 'NPR',                     'washingtonpost.com': 'Washington Post',
+    'nbcnews.com': 'NBC News',            'cbsnews.com': 'CBS News',
+    'theatlantic.com': 'The Atlantic',
+    'bbc.co.uk': 'BBC World',             'bbc.com': 'BBC World',
+    'reuters.com': 'Reuters',             'aljazeera.com': 'Al Jazeera',
+    'theguardian.com': 'The Guardian',    'france24.com': 'France 24',
+    'dawn.com': 'Dawn',                   'thenews.com.pk': 'The News International',
+    'tribune.com.pk': 'Express Tribune',  'geo.tv': 'Geo News',
+    'arynews.tv': 'ARY News',
+    'nasa.gov': 'NASA',                   'scientificamerican.com': 'Scientific American',
+    'newscientist.com': 'New Scientist',  'sciencedaily.com': 'Science Daily',
+    'nature.com': 'Nature',
+    'variety.com': 'Variety',             'hollywoodreporter.com': 'Hollywood Reporter',
+    'deadline.com': 'Deadline',           'rollingstone.com': 'Rolling Stone',
+    'ew.com': 'Entertainment Weekly',
+    'ft.com': 'Financial Times',          'cnbc.com': 'CNBC',
+    'yahoo.com': 'Yahoo Finance',         'economist.com': 'The Economist',
 }
 
 LEANING_SCORE = {
@@ -188,8 +182,7 @@ def _url_to_source(url: str) -> str:
     return ''
 
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "qwen2.5:14b"
+# ── Article helpers ──────────────────────────────────────────────────────────
 
 STOPWORDS = {
     "a","an","the","in","on","at","to","for","of","and","or","but","is","are",
@@ -250,19 +243,17 @@ def _get_image(entry) -> str:
     return ""
 
 
-def _parse_feed(source: str, url: str) -> list:
-    now = time.time()
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        row = con.execute(
-            "SELECT entries, etag, last_modified, fetched_at FROM feed_cache WHERE url = ?", (url,)
-        ).fetchone()
+# ── Feed parsing (sync — runs in thread executor) ────────────────────────────
 
-    cached_entries = etag = last_modified = None
-    if row:
-        cached_entries, etag, last_modified, fetched_at = row
-        if now - fetched_at < FEED_CACHE_TTL:
-            return json.loads(cached_entries)
+def _parse_feed(source: str, url: str) -> list:
+    raw = redis_sync_client.get(f"feed:{url}")
+    cached = json.loads(raw) if raw else None
+
+    if cached and time.time() - cached["fetched_at"] < FEED_CACHE_TTL:
+        return cached["entries"]
+
+    etag          = cached.get("etag")          if cached else None
+    last_modified = cached.get("last_modified") if cached else None
 
     try:
         kwargs = {}
@@ -271,11 +262,11 @@ def _parse_feed(source: str, url: str) -> list:
         feed = feedparser.parse(url, **kwargs)
 
         if getattr(feed, "status", 200) == 304:
-            with sqlite3.connect(DB_PATH) as con:
-                con.execute("PRAGMA journal_mode=WAL")
-                con.execute("UPDATE feed_cache SET fetched_at = ? WHERE url = ?", (now, url))
-                con.commit()
-            return json.loads(cached_entries) if cached_entries else []
+            if cached:
+                cached["fetched_at"] = time.time()
+                redis_sync_client.setex(f"feed:{url}", FEED_KEY_TTL, json.dumps(cached))
+                return cached["entries"]
+            return []
 
         articles = [
             {
@@ -289,28 +280,25 @@ def _parse_feed(source: str, url: str) -> list:
             for entry in feed.entries[:6]
         ]
 
-        with sqlite3.connect(DB_PATH) as con:
-            con.execute("PRAGMA journal_mode=WAL")
-            con.execute(
-                "INSERT OR REPLACE INTO feed_cache VALUES (?, ?, ?, ?, ?)",
-                (url, json.dumps(articles),
-                 getattr(feed, "etag", None), getattr(feed, "modified", None), now)
-            )
-            con.commit()
+        data = {
+            "entries":       articles,
+            "etag":          getattr(feed, "etag", None),
+            "last_modified": getattr(feed, "modified", None),
+            "fetched_at":    time.time(),
+        }
+        redis_sync_client.setex(f"feed:{url}", FEED_KEY_TTL, json.dumps(data))
         return articles
-    except Exception:
-        return json.loads(cached_entries) if cached_entries else []
 
+    except Exception:
+        return cached["entries"] if cached else []
+
+
+# ── Content extraction (sync — runs in thread executor) ──────────────────────
 
 def _extract_content(url: str) -> str:
-    now = time.time()
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        row = con.execute(
-            "SELECT content, fetched_at FROM content_cache WHERE url = ?", (url,)
-        ).fetchone()
-    if row and now - row[1] < CACHE_TTL:
-        return row[0]
+    raw = redis_sync_client.get(f"content:{url}")
+    if raw:
+        return raw.decode()
     result = ""
     try:
         downloaded = trafilatura.fetch_url(url)
@@ -319,12 +307,7 @@ def _extract_content(url: str) -> str:
             result = text[:3000] if text else ""
     except Exception:
         pass
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute(
-            "INSERT OR REPLACE INTO content_cache VALUES (?, ?, ?)", (url, result, now)
-        )
-        con.commit()
+    redis_sync_client.setex(f"content:{url}", CACHE_TTL, result)
     return result
 
 
@@ -338,10 +321,12 @@ async def _get_combined_content(url: str, extra_urls: str, title: str, descripti
     return combined or f"{title}. {description}"
 
 
+# ── API endpoints ────────────────────────────────────────────────────────────
+
 @app.get("/api/news")
 async def get_news(category: str = "tech"):
     feeds = RSS_FEEDS.get(category, RSS_FEEDS["tech"])
-    loop = asyncio.get_running_loop()
+    loop  = asyncio.get_running_loop()
     tasks = [loop.run_in_executor(executor, _parse_feed, source, url) for source, url in feeds]
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -357,7 +342,7 @@ async def get_news(category: str = "tech"):
 @app.get("/api/topics")
 async def topics(url: str, extra_urls: str = "", title: str = "", description: str = ""):
     cache_key = _ollama_key("topics", url, extra_urls)
-    cached = _get_ollama_cache(cache_key)
+    cached    = await _get_ollama_cache(cache_key)
     if cached:
         return JSONResponse({"topics": json.loads(cached)})
 
@@ -393,14 +378,14 @@ async def topics(url: str, extra_urls: str = "", title: str = "", description: s
                 break
 
     tags = tags[:5]
-    _set_ollama_cache(cache_key, json.dumps(tags))
+    await _set_ollama_cache(cache_key, json.dumps(tags))
     return JSONResponse({"topics": tags})
 
 
 @app.get("/api/summarize")
 async def summarize(url: str, extra_urls: str = "", title: str = "", description: str = ""):
     cache_key = _ollama_key("summarize", url, extra_urls)
-    cached = _get_ollama_cache(cache_key)
+    cached    = await _get_ollama_cache(cache_key)
     if cached:
         async def from_cache():
             yield cached
@@ -436,7 +421,7 @@ async def summarize(url: str, extra_urls: str = "", title: str = "", description
                             full += token
                             yield token
                         if data.get("done"):
-                            _set_ollama_cache(cache_key, full)
+                            await _set_ollama_cache(cache_key, full)
                             break
         except Exception as e:
             yield f"• Error contacting Ollama: {e}"
@@ -447,7 +432,7 @@ async def summarize(url: str, extra_urls: str = "", title: str = "", description
 @app.get("/api/bias")
 async def bias(url: str, extra_urls: str = "", title: str = "", description: str = ""):
     cache_key = _ollama_key("bias", url, extra_urls)
-    cached = _get_ollama_cache(cache_key)
+    cached    = await _get_ollama_cache(cache_key)
     if cached:
         async def from_cache():
             yield cached
@@ -486,7 +471,7 @@ async def bias(url: str, extra_urls: str = "", title: str = "", description: str
                             full += token
                             yield token
                         if data.get("done"):
-                            _set_ollama_cache(cache_key, full)
+                            await _set_ollama_cache(cache_key, full)
                             break
         except Exception as e:
             yield f"Leaning: Unknown\nTone: Unknown\nIndicators:\n• Error: {e}"
@@ -497,7 +482,7 @@ async def bias(url: str, extra_urls: str = "", title: str = "", description: str
 @app.get("/api/credibility")
 async def credibility(url: str, extra_urls: str = "", title: str = "", description: str = ""):
     cache_key = _ollama_key("credibility", url, extra_urls)
-    cached = _get_ollama_cache(cache_key)
+    cached    = await _get_ollama_cache(cache_key)
     if cached:
         async def from_cache():
             yield cached
@@ -542,7 +527,7 @@ async def credibility(url: str, extra_urls: str = "", title: str = "", descripti
                             full += token
                             yield token
                         if data.get("done"):
-                            _set_ollama_cache(cache_key, full)
+                            await _set_ollama_cache(cache_key, full)
                             break
         except Exception as e:
             yield f"Score: 0\nVerdict: Unreliable\nReasons:\n• Error: {e}"
@@ -553,18 +538,18 @@ async def credibility(url: str, extra_urls: str = "", title: str = "", descripti
 @app.get("/api/bias-stats")
 async def bias_stats():
     """Aggregate cached bias analyses into per-source leaning scores."""
-    with sqlite3.connect(DB_PATH) as con:
-        rows = con.execute(
-            "SELECT key, content FROM ollama_cache WHERE key LIKE 'bias:%'"
-        ).fetchall()
-
     source_scores: dict[str, list[int]] = {}
-    for key, content in rows:
-        urls = key[5:].split(',')
-        source = next((s for u in urls for s in [_url_to_source(u)] if s), '')
+    async for key in redis_client.scan_iter("ollama:bias:*"):
+        val = await redis_client.get(key)
+        if not val:
+            continue
+        content  = val.decode()
+        key_str  = key.decode() if isinstance(key, bytes) else key
+        urls     = key_str[len("ollama:bias:"):].split(",")
+        source   = next((s for u in urls for s in [_url_to_source(u)] if s), "")
         if not source:
             continue
-        m = re.search(r'Leaning:\s*(.+)', content, re.IGNORECASE)
+        m = re.search(r"Leaning:\s*(.+)", content, re.IGNORECASE)
         if not m:
             continue
         score = LEANING_SCORE.get(m.group(1).strip().lower())
@@ -576,10 +561,10 @@ async def bias_stats():
     for source, scores in sorted(source_scores.items(), key=lambda x: sum(x[1]) / len(x[1])):
         avg = sum(scores) / len(scores)
         result.append({
-            'source': source,
-            'score': round(avg, 2),
-            'count': len(scores),
-            'leaning': _score_to_leaning(avg),
+            "source":  source,
+            "score":   round(avg, 2),
+            "count":   len(scores),
+            "leaning": _score_to_leaning(avg),
         })
     return JSONResponse(result)
 
@@ -587,25 +572,20 @@ async def bias_stats():
 @app.get("/api/feed-health")
 async def feed_health():
     """Return fetch status and age for all 35 RSS feeds."""
-    now = time.time()
-    with sqlite3.connect(DB_PATH) as con:
-        rows = con.execute("SELECT url, fetched_at FROM feed_cache").fetchall()
-    fetched = {url: fa for url, fa in rows}
-
+    now    = time.time()
     result = {}
     for category, feeds in RSS_FEEDS.items():
         result[category] = []
         for source, url in feeds:
-            age = int(now - fetched[url]) if url in fetched else None
-            if age is None:
-                status = 'not_fetched'
-            elif age < 300:
-                status = 'fresh'
-            elif age < 900:
-                status = 'ok'
+            raw = await redis_client.get(f"feed:{url}")
+            if raw:
+                data = json.loads(raw)
+                age  = int(now - data["fetched_at"])
+                status = "fresh" if age < 300 else "ok" if age < 900 else "stale"
             else:
-                status = 'stale'
-            result[category].append({'source': source, 'status': status, 'age_seconds': age})
+                age    = None
+                status = "not_fetched"
+            result[category].append({"source": source, "status": status, "age_seconds": age})
     return JSONResponse(result)
 
 
