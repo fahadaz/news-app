@@ -315,8 +315,7 @@
       document.querySelectorAll('#newsGrid > div[data-search]').forEach(card => {
         const cardTags = [...card.querySelectorAll('button.tag-pop')].map(b => b.textContent.trim().toLowerCase());
         const match = cardTags.includes(tag.toLowerCase());
-        card.style.opacity       = match ? '1' : '0.2';
-        card.style.pointerEvents = match ? ''  : 'none';
+        card.style.display = match ? '' : 'none';
         if (match) count++;
       });
       document.getElementById('tagMatchCount').textContent = `${count} article${count !== 1 ? 's' : ''}`;
@@ -326,8 +325,7 @@
       activeTagFilter = null;
       document.getElementById('tagFilterBar').classList.add('hidden');
       document.querySelectorAll('#newsGrid > div[data-search]').forEach(card => {
-        card.style.opacity = '';
-        card.style.pointerEvents = '';
+        card.style.display = '';
       });
     }
 
