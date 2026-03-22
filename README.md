@@ -19,7 +19,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - 3-layer SQLite cache — content, feeds, and Ollama outputs all persist across restarts
 - Clickable topic tags — click any tag to hide non-matching articles instantly
 - 2-column card layout
-- **Tools tab** with four cross-tab intelligence views (see below)
+- **Tools tab** with seven cross-tab intelligence views (see below)
 - Runs entirely on your machine using Ollama + qwen2.5:14b
 
 ## News Sources
@@ -92,16 +92,19 @@ Tabs update the browser URL on click, support browser back/forward, and can be b
 
 ## Tools Tab
 
-Accessible at `/tools` — fetches all 7 categories simultaneously and renders four visualisations:
+Accessible at `/tools` — fetches all 7 categories simultaneously and renders seven visualisations:
 
 | Tool | Description |
 |------|-------------|
 | **Topic Bubble Cloud** | Top 60 keywords across all tabs, sized by frequency, coloured by dominant tab — click to jump and filter |
 | **Coverage Heat Map** | 7 tabs × top 15 keywords grid — cell darkness shows article density, click to jump to that tab |
 | **Topic Network** | D3 force-directed graph of co-occurring keywords — drag nodes, click to filter |
-| **Cross-Tab Story Clusters** | Articles from 2+ tabs covering the same story, grouped by keyword similarity |
+| **Source Bias Comparison** | Each source plotted on a Far Left → Far Right spectrum based on averaged cached bias analyses |
+| **Named Entity Cloud** | People, organisations, and places extracted from all headlines — sized by frequency, click to filter |
+| **Feed Health Monitor** | Status (fresh / ok / stale / not fetched) and last-fetch age for all 35 RSS feeds |
+| **Headline Comparison** | Same story covered by 3+ different sources — headlines shown side-by-side to compare framing |
 
-All visualisations are client-side — no extra backend calls beyond the standard `/api/news` endpoints.
+The first three visualisations are fully client-side. Source Bias reads `/api/bias-stats` (requires bias panels to have been opened first); Feed Health reads `/api/feed-health`.
 
 ## API Endpoints
 
@@ -112,6 +115,8 @@ All visualisations are client-side — no extra backend calls beyond the standar
 | `GET /api/summarize?url=...` | Stream a 3-point AI summary for an article |
 | `GET /api/bias?url=...` | Stream bias analysis: leaning, tone, and indicators |
 | `GET /api/credibility?url=...` | Stream credibility score, verdict, and reasons |
+| `GET /api/bias-stats` | Aggregate cached bias analyses into per-source political leaning scores |
+| `GET /api/feed-health` | Return fetch status and age for all 35 RSS feeds |
 
 All analysis endpoints accept optional `extra_urls`, `title`, and `description` parameters for multi-source groups.
 
