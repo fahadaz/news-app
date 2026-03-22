@@ -1,0 +1,139 @@
+# News Digest
+
+A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categories, groups related stories together, and uses a local Ollama model to generate AI-powered summaries, bias analysis, and credibility scores — no cloud, no API keys.
+
+## Features
+
+- **7 tabs**: Tech, US News, World News, Finance, Science, Pakistan, Entertainment — each with a shareable URL
+- Pulls from 5 RSS feeds per category (35 sources total)
+- Groups articles covering the same story across multiple sources into one card
+- Displays the article's lead image after the headline
+- **Key topics**: 3–5 AI-extracted tags per story
+- **AI summary**: 3-bullet summary streamed token-by-token from Ollama
+- **Bias analysis**: political leaning on a Far Left → Far Right spectrum, tone rating, and specific indicators
+- **Credibility score**: 1–10 score with verdict badge and sourcing reasons
+- URL-based tab navigation — bookmarkable, shareable, browser back/forward support
+- Keyboard shortcuts for tab switching, refresh, and search
+- Real-time search bar and sort options (date, source count, source name)
+- Lazy AI analysis — Ollama only runs on cards as they scroll into view
+- 3-layer SQLite cache — content, feeds, and Ollama outputs all persist across restarts
+- 2-column card layout
+- Runs entirely on your machine using Ollama + qwen2.5:7b
+
+## News Sources
+
+| Tab | Sources |
+|-----|---------|
+| Tech | TechCrunch, The Verge, Ars Technica, Wired, Engadget |
+| US News | NPR, Washington Post, NBC News, CBS News, The Atlantic |
+| World News | BBC World, Reuters, Al Jazeera, The Guardian, France 24 |
+| Finance | Financial Times, CNBC, Reuters Business, Yahoo Finance, The Economist |
+| Pakistan | Dawn, The News International, Express Tribune, Geo News, ARY News |
+| Science | NASA, Scientific American, New Scientist, Science Daily, Nature |
+| Entertainment | Variety, Hollywood Reporter, Deadline, Rolling Stone, Entertainment Weekly |
+
+## Requirements
+
+- Python 3.9+
+- [Ollama](https://ollama.com) installed and running with `qwen2.5:7b` pulled
+
+## Setup
+
+**1. Install and start Ollama**
+```bash
+brew install ollama
+brew services start ollama
+ollama pull qwen2.5:7b
+```
+
+**2. Run the app**
+```bash
+cd news_app
+./run.sh
+```
+
+The script creates a virtual environment, installs dependencies, and starts the server.
+
+**3. Open in browser**
+```
+http://localhost:8000
+```
+
+## URL Navigation
+
+| URL | Tab |
+|-----|-----|
+| `/tech` | Tech News |
+| `/us` | US News |
+| `/world` | World News |
+| `/finance` | Financial News |
+| `/pakistan` | Pakistan News |
+| `/science` | Science |
+| `/entertainment` | Entertainment |
+
+Tabs update the browser URL on click, support browser back/forward, and can be bookmarked or shared directly.
+
+### Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `T` | Tech tab |
+| `U` | US News |
+| `W` | World News |
+| `F` | Finance |
+| `P` | Pakistan |
+| `S` | Science |
+| `E` | Entertainment |
+| `R` | Refresh |
+| `/` | Focus search bar |
+
+## API Endpoints
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /api/news?category=<tab>` | Fetch and group top 15 topics — `tech`, `us`, `world`, `finance`, `pakistan`, `science`, `entertainment` |
+| `GET /api/topics?url=...` | Extract 3–5 key topic tags for an article |
+| `GET /api/summarize?url=...` | Stream a 3-point AI summary for an article |
+| `GET /api/bias?url=...` | Stream bias analysis: leaning, tone, and indicators |
+| `GET /api/credibility?url=...` | Stream credibility score, verdict, and reasons |
+
+All analysis endpoints accept optional `extra_urls`, `title`, and `description` parameters for multi-source groups.
+
+## Performance & Caching
+
+Three layers of SQLite caching (`cache.db`) survive server restarts:
+
+| Cache | TTL | What it stores |
+|-------|-----|----------------|
+| `content_cache` | 5 min | Extracted article text per URL — shared across all 4 analysis endpoints |
+| `feed_cache` | 15 min | Parsed RSS entries per feed — sends `ETag`/`Last-Modified` conditional headers on re-fetch; skips re-parsing on `304 Not Modified` |
+| `ollama_cache` | 4 hours | Ollama outputs (topics, summary, bias, credibility) keyed by endpoint + sorted URLs — cache hits return instantly with no Ollama call |
+
+Other optimisations:
+- **Shared HTTP client**: a single `httpx.AsyncClient` reused across all Ollama requests
+- **20-thread executor**: RSS feeds and content extraction run fully in parallel
+- **Keyword precomputation**: title keywords computed once before grouping, not per comparison
+- **Lazy analysis**: Ollama analysis triggered by `IntersectionObserver` as cards scroll into view — max 2 concurrent requests, extras queued automatically
+- **Parallel topics + summary**: both fetched simultaneously per card; bias and credibility run after
+
+## Stack
+
+| Layer     | Technology                        |
+|-----------|-----------------------------------|
+| Backend   | Python · FastAPI · uvicorn        |
+| AI        | Ollama · qwen2.5:7b (local)       |
+| News      | RSS feeds · feedparser            |
+| Scraping  | trafilatura                       |
+| Frontend  | HTML · Tailwind CSS · Vanilla JS  |
+
+## Project Structure
+
+```
+news_app/
+├── app.py              # FastAPI backend — RSS fetching, grouping, caching, AI endpoints
+├── cache.db            # SQLite cache — created automatically on first run
+├── requirements.txt    # Python dependencies
+├── run.sh              # One-command startup script (creates venv, installs deps, starts server)
+└── static/
+    └── index.html      # Frontend — tabs, search, sort, keyboard shortcuts, lazy AI analysis
+```
