@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>News Digest</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
@@ -105,7 +106,7 @@
   <!-- Hero + Tabs -->
   <div class="max-w-7xl mx-auto px-6 pt-10 pb-4">
     <h2 id="heroTitle" class="text-4xl font-extrabold text-slate-900 tracking-tight">Today in Tech</h2>
-    <p class="text-slate-500 mt-1.5 text-sm">Top 15 topics · grouped by story · AI summary, bias &amp; credibility analysis</p>
+    <p id="heroSubtitle" class="text-slate-500 mt-1.5 text-sm">Top 15 topics · grouped by story · AI summary, bias &amp; credibility analysis</p>
 
     <div class="mt-6 flex flex-wrap items-center gap-3">
       <div class="inline-flex items-center bg-slate-100 rounded-2xl p-1 gap-1">
@@ -164,8 +165,17 @@
         </svg>
         Entertainment
       </button>
+      <button onclick="switchTab('tools')" id="tab-tools"
+        class="tab-btn px-5 py-2 rounded-xl text-sm font-semibold text-slate-500 flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        Tools
+      </button>
       </div>
 
+      <div id="newsControls" class="flex items-center gap-3 flex-1 flex-wrap">
       <!-- Search -->
       <div class="relative flex-1 min-w-[200px] max-w-xs">
         <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -184,6 +194,7 @@
         <option value="sources">Sort: Most sources</option>
         <option value="source">Sort: Source A–Z</option>
       </select>
+      </div>
     </div>
 
     <!-- Active tag filter bar -->
@@ -200,10 +211,11 @@
   <!-- Grid -->
   <main class="max-w-7xl mx-auto px-6 pb-20 mt-6">
     <div id="newsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    <div id="toolsPanel" class="hidden space-y-8"></div>
   </main>
 
   <script>
-    const TAB_META = { tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News', entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News' };
+    const TAB_META = { tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News', entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News', tools: 'News Intelligence' };
 
     const SOURCE_STYLES = {
       'TechCrunch':     'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -285,17 +297,25 @@
 
     function getTabFromPath() {
       const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
-      return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan'].includes(seg) ? seg : 'tech';
+      return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan', 'tools'].includes(seg) ? seg : 'tech';
     }
 
     function activateTab(tab) {
       activeTab = tab;
-      ['tech','us','world','finance','entertainment','science','pakistan'].forEach(t => {
+      ['tech','us','world','finance','entertainment','science','pakistan','tools'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         if (t === tab) { btn.classList.add('active','text-slate-700'); btn.classList.remove('text-slate-500'); }
         else           { btn.classList.remove('active','text-slate-700'); btn.classList.add('text-slate-500'); }
       });
       document.getElementById('heroTitle').textContent = TAB_META[tab];
+      const isTools = tab === 'tools';
+      document.getElementById('newsGrid').classList.toggle('hidden', isTools);
+      document.getElementById('toolsPanel').classList.toggle('hidden', !isTools);
+      document.getElementById('newsControls').classList.toggle('hidden', isTools);
+      document.getElementById('tagFilterBar').classList.toggle('hidden', isTools || !activeTagFilter);
+      document.getElementById('heroSubtitle').textContent = isTools
+        ? 'Cross-tab intelligence — keyword trends, coverage heat map, topic network and story clusters'
+        : 'Top 15 topics · grouped by story · AI summary, bias & credibility analysis';
     }
 
     function switchTab(tab) {
@@ -730,6 +750,7 @@
     /* ── Load news ── */
 
     async function loadNews() {
+      if (activeTab === 'tools') { await loadTools(); return; }
       const grid = document.getElementById('newsGrid');
       const btn  = document.getElementById('refreshBtn');
       const icon = document.getElementById('refreshIcon');
@@ -769,6 +790,304 @@
 
       btn.disabled = false;
       icon.classList.remove('animate-spin');
+    }
+
+    /* ── Tools constants ── */
+
+    const TAB_COLORS = {
+      tech:          'bg-violet-50  text-violet-700  border-violet-200',
+      us:            'bg-blue-50    text-blue-700    border-blue-200',
+      world:         'bg-emerald-50 text-emerald-700 border-emerald-200',
+      finance:       'bg-amber-50   text-amber-700   border-amber-200',
+      pakistan:      'bg-teal-50    text-teal-700    border-teal-200',
+      science:       'bg-cyan-50    text-cyan-700    border-cyan-200',
+      entertainment: 'bg-pink-50    text-pink-700    border-pink-200',
+    };
+    const TAB_D3_COLORS = {
+      tech: '#7c3aed', us: '#2563eb', world: '#059669',
+      finance: '#d97706', pakistan: '#0891b2', science: '#06b6d4', entertainment: '#db2777',
+    };
+    const TAB_LABELS = {
+      tech: 'Tech', us: 'US News', world: 'World', finance: 'Finance',
+      pakistan: 'Pakistan', science: 'Science', entertainment: 'Entertainment',
+    };
+    const JS_STOPWORDS = new Set([
+      'a','an','the','in','on','at','to','for','of','and','or','but','is','are',
+      'was','were','be','been','has','have','had','do','does','did','will','would',
+      'could','should','may','might','with','from','by','as','it','its','that',
+      'this','these','those','how','what','why','when','who','which','new','says',
+      'say','said','report','reports','after','over','about','up','out','get',
+      'gets','into','than','more','their','there','here','just','now','can','us',
+      'amid','ahead','back','set','first','two','three','one','i','s',
+    ]);
+
+    /* ── Tools helpers ── */
+
+    function titleKeywords(title) {
+      return title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ')
+        .filter(w => w.length > 2 && !JS_STOPWORDS.has(w));
+    }
+
+    function jaccardGroup(articles) {
+      const kws = articles.map(a => new Set(titleKeywords(a.title)));
+      const groups = [], used = new Set();
+      for (let i = 0; i < articles.length; i++) {
+        if (used.has(i)) continue;
+        const group = [articles[i]];
+        for (let j = i + 1; j < articles.length; j++) {
+          if (used.has(j)) continue;
+          const inter = [...kws[i]].filter(x => kws[j].has(x));
+          const union = new Set([...kws[i], ...kws[j]]);
+          if (inter.length >= 2 && inter.length / union.size >= 0.25) {
+            group.push(articles[j]); used.add(j);
+          }
+        }
+        used.add(i); groups.push(group);
+      }
+      return groups;
+    }
+
+    function jumpToTabWithFilter(tab, keyword) {
+      if (tab !== activeTab) switchTab(tab);
+      const s = document.getElementById('searchInput');
+      if (s) { s.value = keyword; filterCards(); }
+    }
+
+    function toolSection(id, iconPath, iconBg, iconColor, title, desc, extraClass = '') {
+      return `
+        <section class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg ${iconBg} flex-shrink-0">
+              <svg class="w-3.5 h-3.5 ${iconColor}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${iconPath}"/>
+              </svg>
+            </span>
+            <h3 class="font-bold text-slate-800 text-sm tracking-tight">${title}</h3>
+          </div>
+          <p class="text-xs text-slate-400 mb-4 ml-8">${desc}</p>
+          <div id="${id}" class="${extraClass}"></div>
+        </section>`;
+    }
+
+    /* ── Load Tools ── */
+
+    let toolsData = {};
+
+    async function loadTools() {
+      const panel = document.getElementById('toolsPanel');
+      panel.innerHTML = `<div class="flex items-center justify-center py-24 gap-3 text-slate-400">
+        <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+        <span class="text-sm">Aggregating news from all tabs…</span>
+      </div>`;
+
+      const categories = ['tech','us','world','finance','pakistan','science','entertainment'];
+      await Promise.all(categories.map(async cat => {
+        try {
+          const res = await fetch(`/api/news?category=${cat}`);
+          toolsData[cat] = await res.json();
+        } catch { toolsData[cat] = []; }
+      }));
+
+      panel.innerHTML = `<div class="space-y-8">
+        ${toolSection('bubbleCloud', 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z',
+          'bg-violet-100','text-violet-500','Topic Bubble Cloud',
+          'Most frequent keywords across all tabs — sized by frequency, coloured by dominant tab. Click to jump to that tab.',
+          'flex flex-wrap items-center justify-center gap-1.5 py-2 min-h-[100px]')}
+        ${toolSection('heatMap', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z',
+          'bg-amber-100','text-amber-500','Coverage Heat Map',
+          'Keyword presence across tabs — darker cell = more articles. Click any cell to jump to that tab filtered by keyword.',
+          'overflow-x-auto')}
+        ${toolSection('forceGraph', 'M13 10V3L4 14h7v7l9-11h-7z',
+          'bg-indigo-100','text-indigo-500','Topic Network',
+          'Keywords connected by co-occurrence in the same article. Drag nodes to explore, click to filter.')}
+        ${toolSection('storyClusters', 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
+          'bg-emerald-100','text-emerald-500','Cross-Tab Story Clusters',
+          'Stories appearing in 2 or more tabs — same event covered from multiple angles.',
+          'grid grid-cols-1 md:grid-cols-2 gap-4')}
+      </div>`;
+
+      renderBubbleCloud();
+      renderHeatMap();
+      renderForceGraph();
+      renderStoryClusters();
+    }
+
+    /* ── 1. Bubble Cloud ── */
+
+    function renderBubbleCloud() {
+      const freq = {}, tabFreq = {};
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        groups.forEach(g => g.articles.forEach(a => {
+          titleKeywords(a.title).forEach(kw => {
+            freq[kw] = (freq[kw] || 0) + 1;
+            if (!tabFreq[kw]) tabFreq[kw] = {};
+            tabFreq[kw][tab] = (tabFreq[kw][tab] || 0) + 1;
+          });
+        }));
+      });
+      const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 60);
+      const max = top[0]?.[1] || 1;
+      const el  = document.getElementById('bubbleCloud');
+      el.innerHTML = top.map(([kw, count]) => {
+        const size  = (10 + (count / max) * 22).toFixed(1);
+        const tab   = Object.entries(tabFreq[kw]).sort((a, b) => b[1] - a[1])[0][0];
+        const color = TAB_COLORS[tab] || 'bg-slate-100 text-slate-700 border-slate-300';
+        return `<button onclick="jumpToTabWithFilter('${tab}','${kw.replace(/'/g,"\\'")}' )"
+          class="px-2.5 py-1 rounded-full border font-semibold ${color} hover:scale-110 hover:shadow-sm transition-all"
+          title="${count} articles · ${TAB_LABELS[tab]}"
+          style="font-size:${size}px">${kw}</button>`;
+      }).join('');
+    }
+
+    /* ── 2. Heat Map ── */
+
+    function renderHeatMap() {
+      const categories = ['tech','us','world','finance','pakistan','science','entertainment'];
+      const freq = {}, tabKw = {};
+      categories.forEach(t => { tabKw[t] = {}; });
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        groups.forEach(g => g.articles.forEach(a => {
+          titleKeywords(a.title).forEach(kw => {
+            freq[kw] = (freq[kw] || 0) + 1;
+            tabKw[tab][kw] = (tabKw[tab][kw] || 0) + 1;
+          });
+        }));
+      });
+      const topKws = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k]) => k);
+      const maxVal  = Math.max(1, ...categories.flatMap(t => topKws.map(kw => tabKw[t][kw] || 0)));
+      const el = document.getElementById('heatMap');
+      el.innerHTML = `<table class="w-full text-xs border-collapse">
+        <thead><tr>
+          <th class="text-left py-2 pr-4 text-slate-400 font-semibold w-28">Tab</th>
+          ${topKws.map(kw => `<th class="py-2 px-1 text-slate-400 font-semibold text-center truncate max-w-[60px]" title="${kw}">${kw}</th>`).join('')}
+        </tr></thead>
+        <tbody>${categories.map(tab => `<tr>
+          <td class="py-1.5 pr-4 font-semibold text-slate-700 whitespace-nowrap">${TAB_LABELS[tab]}</td>
+          ${topKws.map(kw => {
+            const v = tabKw[tab][kw] || 0;
+            const pct = v / maxVal;
+            const alpha = v ? (0.1 + pct * 0.85).toFixed(2) : 0;
+            const textColor = pct > 0.5 ? '#fff' : (v > 0 ? '#4338ca' : '#cbd5e1');
+            return `<td class="py-1.5 px-1 text-center">
+              <button onclick="jumpToTabWithFilter('${tab}','${kw}')"
+                class="w-12 h-8 rounded-lg text-xs font-bold transition-transform hover:scale-110"
+                style="background:rgba(99,102,241,${alpha});color:${textColor}"
+                title="${v} articles">${v || ''}</button></td>`;
+          }).join('')}
+        </tr>`).join('')}</tbody>
+      </table>`;
+    }
+
+    /* ── 3. Force Graph ── */
+
+    function renderForceGraph() {
+      const el = document.getElementById('forceGraph');
+      el.style.height = '480px'; el.innerHTML = '';
+      const freq = {}, tabDom = {}, cooccur = {};
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        groups.forEach(g => g.articles.forEach(a => {
+          const kws = titleKeywords(a.title);
+          kws.forEach(kw => {
+            freq[kw] = (freq[kw] || 0) + 1;
+            if (!tabDom[kw]) tabDom[kw] = {};
+            tabDom[kw][tab] = (tabDom[kw][tab] || 0) + 1;
+          });
+          for (let i = 0; i < kws.length; i++)
+            for (let j = i + 1; j < kws.length; j++) {
+              const key = [kws[i], kws[j]].sort().join('|');
+              cooccur[key] = (cooccur[key] || 0) + 1;
+            }
+        }));
+      });
+      const topKws = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 35).map(([k]) => k);
+      const kwSet  = new Set(topKws);
+      const nodes  = topKws.map(id => ({
+        id, freq: freq[id],
+        tab: Object.entries(tabDom[id]).sort((a, b) => b[1] - a[1])[0][0],
+      }));
+      const links  = Object.entries(cooccur)
+        .filter(([key, c]) => { const [a, b] = key.split('|'); return kwSet.has(a) && kwSet.has(b) && c >= 2; })
+        .map(([key, count]) => { const [source, target] = key.split('|'); return { source, target, count }; });
+
+      const W = el.clientWidth || 700, H = 480;
+      const svg = d3.select('#forceGraph').append('svg').attr('width', W).attr('height', H);
+
+      const sim = d3.forceSimulation(nodes)
+        .force('link',      d3.forceLink(links).id(d => d.id).distance(70))
+        .force('charge',    d3.forceManyBody().strength(-180))
+        .force('center',    d3.forceCenter(W / 2, H / 2))
+        .force('collision', d3.forceCollide().radius(d => Math.sqrt(d.freq) * 7 + 8));
+
+      const link = svg.append('g').selectAll('line').data(links).enter()
+        .append('line').attr('stroke', '#e2e8f0').attr('stroke-width', d => Math.min(Math.sqrt(d.count), 4));
+
+      const node = svg.append('g').selectAll('g').data(nodes).enter().append('g')
+        .style('cursor', 'pointer')
+        .call(d3.drag()
+          .on('start', (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+          .on('drag',  (e, d) => { d.fx = e.x; d.fy = e.y; })
+          .on('end',   (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; })
+        )
+        .on('click', (e, d) => jumpToTabWithFilter(d.tab, d.id));
+
+      node.append('circle')
+        .attr('r', d => Math.sqrt(d.freq) * 6 + 5)
+        .attr('fill',         d => TAB_D3_COLORS[d.tab] + '22')
+        .attr('stroke',       d => TAB_D3_COLORS[d.tab])
+        .attr('stroke-width', 1.5);
+
+      node.append('text')
+        .text(d => d.id)
+        .attr('text-anchor', 'middle').attr('dy', '0.35em')
+        .attr('font-size',   d => Math.min(10 + d.freq * 0.5, 15) + 'px')
+        .attr('font-weight', '600')
+        .attr('fill',        d => TAB_D3_COLORS[d.tab]);
+
+      node.append('title').text(d => `${d.id} · ${d.freq} articles · ${TAB_LABELS[d.tab]}`);
+
+      sim.on('tick', () => {
+        link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+        node.attr('transform', d =>
+          `translate(${Math.max(20, Math.min(W - 20, d.x))},${Math.max(20, Math.min(H - 20, d.y))})`);
+      });
+    }
+
+    /* ── 4. Story Clusters ── */
+
+    function renderStoryClusters() {
+      const allArticles = [];
+      Object.entries(toolsData).forEach(([tab, groups]) => {
+        groups.forEach(g => g.articles.forEach(a => allArticles.push({ ...a, tab })));
+      });
+      const groups   = jaccardGroup(allArticles);
+      const crossTab = groups.filter(g => new Set(g.map(a => a.tab)).size >= 2).slice(0, 12);
+      const el = document.getElementById('storyClusters');
+      if (!crossTab.length) {
+        el.innerHTML = '<p class="text-slate-400 text-sm col-span-2 text-center py-8">No cross-tab clusters found — try refreshing the feeds.</p>';
+        return;
+      }
+      el.innerHTML = crossTab.map(group => {
+        const tabs    = [...new Set(group.map(a => a.tab))];
+        const tabBadges = tabs.map(t =>
+          `<span class="text-[0.65rem] font-bold uppercase px-2 py-0.5 rounded-full border ${TAB_COLORS[t]}">${TAB_LABELS[t]}</span>`
+        ).join('');
+        const srcBadges = group.slice(0, 4).map(a =>
+          `<span class="text-[0.65rem] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">${a.source}</span>`
+        ).join('');
+        return `<div class="bg-slate-50 rounded-xl border border-slate-200 p-4 hover:border-indigo-200 transition-colors">
+          <div class="flex flex-wrap gap-1 mb-2">${tabBadges}</div>
+          <a href="${group[0].url}" target="_blank" rel="noopener"
+             class="text-slate-800 font-semibold text-sm leading-snug hover:text-indigo-600 transition-colors line-clamp-2 block mb-2">
+            ${group[0].title}
+          </a>
+          <div class="flex flex-wrap gap-1">${srcBadges}</div>
+          ${group.length > 1 ? `<p class="text-xs text-slate-400 mt-2">${group.length} sources covering this story</p>` : ''}
+        </div>`;
+      }).join('');
     }
 
     const KEY_TABS = { t: 'tech', u: 'us', w: 'world', f: 'finance', p: 'pakistan', s: 'science', e: 'entertainment' };
