@@ -846,9 +846,22 @@
 
     /* ── Tools helpers ── */
 
+    function stemWord(w) {
+      // Plurals: "trumps"→"trump", "sanctions"→"sanction", "protests"→"protest"
+      if (w.length >= 5 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+      // -ing: "funding"→"fund", "targeting"→"target"
+      if (w.length >= 6 && w.endsWith('ing')) w = w.slice(0, -3);
+      // -ed: "targeted"→"target", "funded"→"fund"
+      if (w.length >= 5 && w.endsWith('ed')) w = w.slice(0, -2);
+      return w;
+    }
+
     function titleKeywords(title) {
-      return title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ')
+      const words = title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ')
+        .filter(w => w.length > 2 && !JS_STOPWORDS.has(w))
+        .map(stemWord)
         .filter(w => w.length > 2 && !JS_STOPWORDS.has(w));
+      return [...new Set(words)];
     }
 
     function jaccardGroup(articles) {
