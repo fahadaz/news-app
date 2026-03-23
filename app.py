@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 import feedparser
 import httpx
+import psutil
 import redis
 import redis.asyncio as aioredis
 import trafilatura
@@ -39,11 +40,17 @@ def _ollama_key(endpoint: str, url: str, extra_urls: str) -> str:
 
 async def _get_ollama_cache(key: str) -> str | None:
     val = await redis_client.get(f"ollama:{key}")
-    return val.decode() if val else None
+    endpoint = key.split(":")[0]
+    if val:
+        await redis_client.incr(f"stats:hit:{endpoint}")
+        return val.decode()
+    await redis_client.incr(f"stats:miss:{endpoint}")
+    return None
 
 
 async def _set_ollama_cache(key: str, content: str):
     await redis_client.setex(f"ollama:{key}", OLLAMA_CACHE_TTL, content)
+    await redis_client.incr("stats:total_ollama_calls")
 
 
 # ── Background refresh ───────────────────────────────────────────────────────
@@ -605,6 +612,70 @@ async def feed_health():
                 status = "not_fetched"
             result[category].append({"source": source, "status": status, "age_seconds": age})
     return JSONResponse(result)
+
+
+@app.get("/api/system-stats")
+async def system_stats():
+    # ── Ollama model info ─────────────────────────────────────────────────────
+    ollama_models = []
+    try:
+        resp = await http_client.get("http://localhost:11434/api/ps", timeout=5)
+        for m in resp.json().get("models", []):
+            ollama_models.append({
+                "name":          m.get("name", ""),
+                "parameter_size": m.get("details", {}).get("parameter_size", ""),
+                "quantization":  m.get("details", {}).get("quantization_level", ""),
+                "size_gb":       round(m.get("size", 0) / 1e9, 2),
+                "vram_gb":       round(m.get("size_vram", 0) / 1e9, 2),
+                "context_length": m.get("context_length", 0),
+                "expires_at":    m.get("expires_at", ""),
+            })
+    except Exception:
+        pass
+
+    # ── System resources ──────────────────────────────────────────────────────
+    vm   = psutil.virtual_memory()
+    cpu  = psutil.cpu_percent(interval=0.2)
+    system = {
+        "cpu_pct":    cpu,
+        "ram_used_gb":  round(vm.used  / 1e9, 2),
+        "ram_total_gb": round(vm.total / 1e9, 2),
+        "ram_pct":    vm.percent,
+    }
+
+    # ── Redis cache stats ─────────────────────────────────────────────────────
+    ollama_count  = sum(1 async for _ in redis_client.scan_iter("ollama:*"))
+    feed_count    = sum(1 async for _ in redis_client.scan_iter("feed:*"))
+    content_count = sum(1 async for _ in redis_client.scan_iter("content:*"))
+    redis_info    = await redis_client.info("memory")
+    redis_mem_mb  = round(redis_info.get("used_memory", 0) / 1e6, 1)
+
+    cache = {
+        "ollama_entries":  ollama_count,
+        "feed_entries":    feed_count,
+        "content_entries": content_count,
+        "redis_mem_mb":    redis_mem_mb,
+    }
+
+    # ── Request counters ──────────────────────────────────────────────────────
+    endpoints = ["topics", "summarize", "bias", "credibility"]
+    counters  = {}
+    for ep in endpoints:
+        hit  = await redis_client.get(f"stats:hit:{ep}")
+        miss = await redis_client.get(f"stats:miss:{ep}")
+        counters[ep] = {
+            "hits":   int(hit  or 0),
+            "misses": int(miss or 0),
+        }
+    total_calls = await redis_client.get("stats:total_ollama_calls")
+
+    return JSONResponse({
+        "ollama":  ollama_models,
+        "system":  system,
+        "cache":   cache,
+        "counters": counters,
+        "total_ollama_calls": int(total_calls or 0),
+    })
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")

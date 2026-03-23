@@ -4,3 +4,4 @@ feedparser
 trafilatura
 httpx
 redis
+psutil

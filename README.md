@@ -39,6 +39,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 ## Requirements
 
 - Python 3.9+
+- psutil (installed automatically via requirements.txt)
 - [Ollama](https://ollama.com) installed and running with `qwen2.5:14b` pulled
 - [Redis](https://redis.io) installed and running
 
@@ -116,6 +117,7 @@ Accessible at `/tools` — fetches all 7 categories simultaneously and renders s
 | **Named Entity Cloud** | People, organisations, and places extracted from all headlines — sized by frequency, click to filter |
 | **Feed Health Monitor** | Status (fresh / ok / stale / not fetched) and last-fetch age for all 35 RSS feeds |
 | **Headline Comparison** | Same story covered by 3+ different sources — headlines shown side-by-side to compare framing |
+| **System & Ollama Stats** | Live Ollama model info (VRAM, quantization, context), CPU/RAM bars, Redis cache counts, per-endpoint cache hit rates — with a Refresh button |
 
 The first three visualisations are fully client-side. Source Bias reads `/api/bias-stats` (requires bias panels to have been opened first); Feed Health reads `/api/feed-health`.
 
@@ -129,7 +131,8 @@ The first three visualisations are fully client-side. Source Bias reads `/api/bi
 | `GET /api/bias?url=...` | Stream bias analysis: leaning, tone, and indicators |
 | `GET /api/credibility?url=...` | Stream credibility score, verdict, and reasons |
 | `GET /api/bias-stats` | Aggregate cached bias analyses into per-source political leaning scores |
-| `GET /api/feed-health` | Return fetch status and age for all 35 RSS feeds |
+| `GET /api/feed-health` | Return fetch status and age for all 45 RSS feeds |
+| `GET /api/system-stats` | Ollama model info, CPU/RAM usage, Redis cache counts, per-endpoint hit/miss counters |
 
 All analysis endpoints accept optional `extra_urls`, `title`, and `description` parameters for multi-source groups.
 

@@ -130,7 +130,7 @@ async function loadTools() {
     <span class="text-sm">Aggregating news from all tabs…</span>
   </div>`;
 
-  const categories = ['tech','us','world','finance','pakistan','science','entertainment'];
+  const categories = ['tech','us','world','finance','pakistan','science','entertainment','iran','russia'];
   await Promise.all([
     ...categories.map(async cat => {
       try {
@@ -140,6 +140,7 @@ async function loadTools() {
     }),
     fetch('/api/bias-stats').then(r => r.json()).then(d => { toolsData.biasStats = d; }).catch(() => { toolsData.biasStats = []; }),
     fetch('/api/feed-health').then(r => r.json()).then(d => { toolsData.feedHealth = d; }).catch(() => { toolsData.feedHealth = {}; }),
+    fetch('/api/system-stats').then(r => r.json()).then(d => { toolsData.systemStats = d; }).catch(() => { toolsData.systemStats = null; }),
   ]);
 
   panel.innerHTML = `<div class="space-y-8">
@@ -169,6 +170,29 @@ async function loadTools() {
       'bg-orange-100','text-orange-500','Headline Comparison',
       'Same story covered by 3+ different sources — see how each outlet frames the same event.',
       'grid grid-cols-1 md:grid-cols-2 gap-4')}
+    <section class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+      <div class="flex items-center justify-between mb-1">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-100 flex-shrink-0">
+            <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/>
+            </svg>
+          </span>
+          <h3 class="font-bold text-slate-800 text-sm tracking-tight">System &amp; Ollama Stats</h3>
+        </div>
+        <button onclick="refreshSystemStats()"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg text-xs font-semibold transition-colors">
+          <svg id="statsRefreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Refresh
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 mb-4 ml-8">Ollama model status, system resources, Redis cache usage, and request counters.</p>
+      <div id="systemStats"></div>
+    </section>
   </div>`;
 
   renderBubbleCloud();
@@ -178,6 +202,7 @@ async function loadTools() {
   renderNamedEntityCloud();
   renderFeedHealth();
   renderHeadlineComparison();
+  renderSystemStats();
 }
 
 /* ── 1. Bubble Cloud ── */
@@ -417,6 +442,142 @@ function renderFeedHealth() {
           </div>`).join('')}
       </div>
     </div>`).join('');
+}
+
+/* ── 8. System & Ollama Stats ── */
+
+async function refreshSystemStats() {
+  const icon = document.getElementById('statsRefreshIcon');
+  if (icon) icon.classList.add('animate-spin');
+  try {
+    const res = await fetch('/api/system-stats');
+    toolsData.systemStats = await res.json();
+  } catch { toolsData.systemStats = null; }
+  renderSystemStats();
+  if (icon) icon.classList.remove('animate-spin');
+}
+
+function renderSystemStats() {
+  const el = document.getElementById('systemStats');
+  if (!el) return;
+  const d = toolsData.systemStats;
+  if (!d) {
+    el.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">Could not load system stats.</p>';
+    return;
+  }
+
+  const bar = (pct, color) => `
+    <div class="w-full bg-slate-100 rounded-full h-2 mt-1">
+      <div class="h-2 rounded-full ${color} transition-all" style="width:${Math.min(pct,100)}%"></div>
+    </div>`;
+
+  const statCard = (label, value, sub = '') => `
+    <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+      <div class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-wider mb-1">${label}</div>
+      <div class="text-lg font-extrabold text-slate-800 leading-tight">${value}</div>
+      ${sub ? `<div class="text-xs text-slate-400 mt-0.5">${sub}</div>` : ''}
+    </div>`;
+
+  // Ollama section
+  let ollamaHtml = '';
+  if (d.ollama && d.ollama.length) {
+    const m = d.ollama[0];
+    const vramPct = d.system.ram_total_gb ? (m.vram_gb / d.system.ram_total_gb * 100) : 0;
+    ollamaHtml = `
+      <div class="mb-6">
+        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Ollama — Loaded Model</h4>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+          ${statCard('Model', m.name.split(':')[0], m.name.split(':')[1] || '')}
+          ${statCard('Parameters', m.parameter_size, m.quantization)}
+          ${statCard('VRAM Used', m.vram_gb + ' GB', `of ${d.system.ram_total_gb} GB total`)}
+          ${statCard('Context', m.context_length.toLocaleString() + ' tok', 'max context window')}
+        </div>
+        <div class="text-xs text-slate-500 mb-1">VRAM usage <span class="font-semibold text-slate-700">${m.vram_gb} GB</span></div>
+        ${bar(vramPct, 'bg-violet-500')}
+      </div>`;
+  } else {
+    ollamaHtml = `
+      <div class="mb-6">
+        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Ollama — Loaded Model</h4>
+        <p class="text-sm text-slate-400 py-4 text-center">No model currently loaded — will load on first request.</p>
+      </div>`;
+  }
+
+  // System resources
+  const ramColor  = d.system.ram_pct > 85 ? 'bg-red-500' : d.system.ram_pct > 65 ? 'bg-amber-400' : 'bg-emerald-500';
+  const cpuColor  = d.system.cpu_pct  > 85 ? 'bg-red-500' : d.system.cpu_pct  > 65 ? 'bg-amber-400' : 'bg-emerald-500';
+  const systemHtml = `
+    <div class="mb-6">
+      <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">System Resources</h4>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <div class="flex justify-between text-xs text-slate-500 mb-1">
+            <span class="font-semibold">CPU Usage</span>
+            <span class="font-bold text-slate-700">${d.system.cpu_pct}%</span>
+          </div>
+          ${bar(d.system.cpu_pct, cpuColor)}
+        </div>
+        <div>
+          <div class="flex justify-between text-xs text-slate-500 mb-1">
+            <span class="font-semibold">RAM Usage</span>
+            <span class="font-bold text-slate-700">${d.system.ram_used_gb} / ${d.system.ram_total_gb} GB</span>
+          </div>
+          ${bar(d.system.ram_pct, ramColor)}
+        </div>
+      </div>
+    </div>`;
+
+  // Cache stats
+  const totalCache = d.cache.ollama_entries + d.cache.feed_entries + d.cache.content_entries;
+  const cacheHtml = `
+    <div class="mb-6">
+      <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Redis Cache</h4>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        ${statCard('Ollama Cache', d.cache.ollama_entries + ' entries', '4-hour TTL')}
+        ${statCard('Feed Cache', d.cache.feed_entries + ' entries', '24-hour TTL')}
+        ${statCard('Content Cache', d.cache.content_entries + ' entries', '5-min TTL')}
+        ${statCard('Redis Memory', d.cache.redis_mem_mb + ' MB', totalCache + ' total keys')}
+      </div>
+    </div>`;
+
+  // Request counters
+  const endpoints = ['topics', 'summarize', 'bias', 'credibility'];
+  const counterRows = endpoints.map(ep => {
+    const c = d.counters[ep] || { hits: 0, misses: 0 };
+    const total = c.hits + c.misses;
+    const hitPct = total ? Math.round(c.hits / total * 100) : 0;
+    return `<tr class="border-t border-slate-100">
+      <td class="py-2 pr-4 text-xs font-semibold text-slate-700 capitalize">${ep}</td>
+      <td class="py-2 px-3 text-xs text-center font-bold text-emerald-600">${c.hits}</td>
+      <td class="py-2 px-3 text-xs text-center font-bold text-amber-600">${c.misses}</td>
+      <td class="py-2 pl-3 text-xs text-center font-bold text-slate-700">${total}</td>
+      <td class="py-2 pl-3 text-xs text-center">
+        <span class="px-2 py-0.5 rounded-full text-[0.65rem] font-bold ${hitPct >= 70 ? 'bg-emerald-50 text-emerald-700' : hitPct >= 40 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'}">${hitPct}%</span>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const countersHtml = `
+    <div>
+      <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+        Request Counters
+        <span class="ml-2 text-slate-400 normal-case font-normal">${d.total_ollama_calls} total Ollama calls since last restart</span>
+      </h4>
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="text-slate-400">
+            <th class="text-left py-1 pr-4 font-semibold">Endpoint</th>
+            <th class="py-1 px-3 font-semibold text-center">Cache Hits</th>
+            <th class="py-1 px-3 font-semibold text-center">Misses</th>
+            <th class="py-1 pl-3 font-semibold text-center">Total</th>
+            <th class="py-1 pl-3 font-semibold text-center">Hit Rate</th>
+          </tr>
+        </thead>
+        <tbody>${counterRows}</tbody>
+      </table>
+    </div>`;
+
+  el.innerHTML = ollamaHtml + systemHtml + cacheHtml + countersHtml;
 }
 
 /* ── 7. Headline Comparison ── */
