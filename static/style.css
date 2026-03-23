@@ -1,0 +1,56 @@
+body { font-family: 'Inter', sans-serif; }
+
+.card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.card:hover { transform: translateY(-3px); box-shadow: 0 24px 48px rgba(0,0,0,0.09); }
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+  border-radius: 6px;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.cursor::after { content:'▋'; animation: blink 0.8s infinite; font-size:0.8em; margin-left:1px; }
+
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.fade-in { animation: fadeIn 0.35s ease forwards; }
+
+@keyframes tagPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+.tag-pop { animation: tagPop 0.2s ease forwards; }
+
+.tab-btn { transition: all 0.15s ease; }
+.tab-btn.active { background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.10); }
+
+/* Bias spectrum */
+.bias-bar {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(to right,
+    #7c3aed, #2563eb, #0ea5e9, #64748b, #f59e0b, #ea580c, #dc2626);
+  position: relative;
+}
+.bias-needle {
+  position: absolute; top: -4px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: white; border: 2px solid #475569;
+  transform: translateX(-50%);
+  transition: left 0.6s ease;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+
+/* Credibility score bar */
+.score-bar-track {
+  height: 8px; border-radius: 999px;
+  background: #f1f5f9; overflow: hidden;
+}
+.score-bar-fill {
+  height: 100%; border-radius: 999px;
+  transition: width 0.8s ease;
+}
+
+@keyframes sectionIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+.section-fade { animation: sectionIn 0.4s ease forwards; }

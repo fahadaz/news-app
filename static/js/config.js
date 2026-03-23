@@ -1,0 +1,81 @@
+const TAB_META = {
+  tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News',
+  entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News', tools: 'News Intelligence',
+};
+
+const SOURCE_STYLES = {
+  'TechCrunch':     'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  'The Verge':      'bg-violet-50  text-violet-700  border border-violet-200',
+  'Ars Technica':   'bg-rose-50    text-rose-700    border border-rose-200',
+  'Wired':          'bg-slate-100  text-slate-700   border border-slate-300',
+  'Engadget':       'bg-sky-50     text-sky-700     border border-sky-200',
+  'NPR':            'bg-blue-50    text-blue-700    border border-blue-200',
+  'Washington Post':'bg-amber-50   text-amber-700   border border-amber-200',
+  'NBC News':       'bg-indigo-50  text-indigo-700  border border-indigo-200',
+  'CBS News':       'bg-cyan-50    text-cyan-700    border border-cyan-200',
+  'The Atlantic':   'bg-teal-50    text-teal-700    border border-teal-200',
+  'BBC World':      'bg-red-50     text-red-700     border border-red-200',
+  'Reuters':        'bg-orange-50  text-orange-700  border border-orange-200',
+  'Al Jazeera':     'bg-yellow-50  text-yellow-700  border border-yellow-200',
+  'The Guardian':   'bg-lime-50    text-lime-700    border border-lime-200',
+  'France 24':      'bg-pink-50    text-pink-700    border border-pink-200',
+  'Financial Times':      'bg-pink-50    text-pink-800    border border-pink-200',
+  'Dawn':                    'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  'The News International':  'bg-sky-50     text-sky-700     border border-sky-200',
+  'Express Tribune':         'bg-indigo-50  text-indigo-700  border border-indigo-200',
+  'Geo News':                'bg-blue-50    text-blue-700    border border-blue-200',
+  'ARY News':                'bg-red-50     text-red-700     border border-red-200',
+  'NASA':                 'bg-blue-50    text-blue-800    border border-blue-200',
+  'Scientific American':  'bg-cyan-50    text-cyan-700    border border-cyan-200',
+  'New Scientist':        'bg-teal-50    text-teal-700    border border-teal-200',
+  'Science Daily':        'bg-indigo-50  text-indigo-700  border border-indigo-200',
+  'Nature':               'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  'Variety':              'bg-purple-50  text-purple-700  border border-purple-200',
+  'Hollywood Reporter':   'bg-rose-50    text-rose-700    border border-rose-200',
+  'Deadline':             'bg-red-50     text-red-700     border border-red-200',
+  'Rolling Stone':        'bg-yellow-50  text-yellow-700  border border-yellow-200',
+  'Entertainment Weekly': 'bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200',
+  'CNBC':           'bg-blue-50    text-blue-700    border border-blue-200',
+  'Reuters Biz':    'bg-orange-50  text-orange-700  border border-orange-200',
+  'Yahoo Finance':  'bg-violet-50  text-violet-700  border border-violet-200',
+  'The Economist':  'bg-red-50     text-red-700     border border-red-200',
+};
+const DEFAULT_BADGE = 'bg-slate-100 text-slate-700 border border-slate-300';
+
+const TAG_COLORS = [
+  'bg-blue-50   text-blue-700   border border-blue-200',
+  'bg-violet-50 text-violet-700 border border-violet-200',
+  'bg-teal-50   text-teal-700   border border-teal-200',
+  'bg-rose-50   text-rose-700   border border-rose-200',
+  'bg-amber-50  text-amber-700  border border-amber-200',
+];
+
+const LEANING_POS = {
+  'far left': 3, 'left': 16, 'center-left': 32,
+  'center': 50,
+  'center-right': 68, 'right': 84, 'far right': 97,
+};
+const LEANING_LABEL_COLOR = {
+  'far left': 'text-violet-600', 'left': 'text-blue-600', 'center-left': 'text-sky-600',
+  'center': 'text-slate-600',
+  'center-right': 'text-amber-600', 'right': 'text-orange-600', 'far right': 'text-red-600',
+};
+const TONE_STYLE = {
+  'neutral':          'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  'slightly charged': 'bg-amber-50   text-amber-700   border border-amber-200',
+  'highly charged':   'bg-red-50     text-red-700     border border-red-200',
+};
+
+const SCORE_COLOR = (s) => {
+  if (s >= 8) return { bar: 'bg-emerald-500', text: 'text-emerald-600', verdict: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };
+  if (s >= 6) return { bar: 'bg-lime-500',    text: 'text-lime-600',    verdict: 'bg-lime-50    text-lime-700    border border-lime-200'    };
+  if (s >= 4) return { bar: 'bg-amber-400',   text: 'text-amber-600',   verdict: 'bg-amber-50   text-amber-700   border border-amber-200'   };
+  return              { bar: 'bg-red-500',     text: 'text-red-600',     verdict: 'bg-red-50     text-red-700     border border-red-200'     };
+};
+
+let activeTab = 'tech';
+let currentGroups = [];
+let activeAnalysis = 0;
+const MAX_CONCURRENT = 2;
+const analysisQueue = [];
+let activeTagFilter = null;
