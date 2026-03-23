@@ -1,11 +1,11 @@
 function getTabFromPath() {
   const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
-  return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan', 'tools'].includes(seg) ? seg : 'tech';
+  return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan', 'iran', 'russia', 'tools'].includes(seg) ? seg : 'tech';
 }
 
 function activateTab(tab) {
   activeTab = tab;
-  ['tech','us','world','finance','entertainment','science','pakistan','tools'].forEach(t => {
+  ['tech','us','world','finance','entertainment','science','pakistan','iran','russia','tools'].forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     if (t === tab) { btn.classList.add('active','text-slate-700'); btn.classList.remove('text-slate-500'); }
     else           { btn.classList.remove('active','text-slate-700'); btn.classList.add('text-slate-500'); }

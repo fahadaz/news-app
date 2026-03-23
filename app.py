@@ -128,6 +128,20 @@ RSS_FEEDS = {
         ("Yahoo Finance",   "https://finance.yahoo.com/news/rssindex"),
         ("Bloomberg Mkts",  "https://feeds.bloomberg.com/markets/news.rss"),
     ],
+    "iran": [
+        ("Iran International", "https://www.iranintl.com/en/rss"),
+        ("Tehran Times",       "https://www.tehrantimes.com/rss"),
+        ("IRNA",               "https://en.irna.ir/rss"),
+        ("BBC Persian",        "https://feeds.bbci.co.uk/persian/rss.xml"),
+        ("Radio Farda",        "https://www.radiofarda.com/api/zrqmzpeqiqp"),
+    ],
+    "russia": [
+        ("Meduza",         "https://meduza.io/en/rss/all"),
+        ("Moscow Times",   "https://www.themoscowtimes.com/rss"),
+        ("TASS",           "https://tass.com/rss/v2.xml"),
+        ("Russia Beyond",  "https://www.rbth.com/rss"),
+        ("Meduza RU",      "https://meduza.io/rss/all"),
+    ],
 }
 
 # ── Source / bias helpers ────────────────────────────────────────────────────
@@ -353,7 +367,8 @@ async def topics(url: str, extra_urls: str = "", title: str = "", description: s
         "Extract 3 to 5 key topics from the following news article. "
         "Return only a comma-separated list of short tags (1–3 words each). "
         "Focus on named entities, subjects, and themes. "
-        "No numbering, no bullets, no explanation — just the comma-separated tags.\n\n"
+        "No numbering, no bullets, no explanation — just the comma-separated tags. "
+        "Respond in English regardless of the source language.\n\n"
         f"Article:\n{content}\n\nTopics:"
     )
 
@@ -403,7 +418,8 @@ async def summarize(url: str, extra_urls: str = "", title: str = "", description
     prompt = (
         f"Summarize the following article{source_note} in exactly 3 bullet points. "
         "Each bullet point must start with '•' on its own line. "
-        "Be concise, specific, and informative. No intro text — just the 3 bullets.\n\n"
+        "Be concise, specific, and informative. No intro text — just the 3 bullets. "
+        "Respond in English regardless of the source language.\n\n"
         f"Article content:\n{combined}\n\nSummary:"
     )
 
@@ -447,7 +463,8 @@ async def bias(url: str, extra_urls: str = "", title: str = "", description: str
 
     prompt = (
         "Analyze the following news article for media bias. "
-        "Reply using this exact format with no extra text or preamble:\n\n"
+        "Reply using this exact format with no extra text or preamble. "
+        "Respond in English regardless of the source language.\n\n"
         "Leaning: [one of: Far Left | Left | Center-Left | Center | Center-Right | Right | Far Right]\n"
         "Tone: [one of: Neutral | Slightly Charged | Highly Charged]\n"
         "Indicators:\n"
@@ -497,7 +514,8 @@ async def credibility(url: str, extra_urls: str = "", title: str = "", descripti
 
     prompt = (
         "Assess the credibility of the following news article. "
-        "Reply using this exact format with no extra text or preamble:\n\n"
+        "Reply using this exact format with no extra text or preamble. "
+        "Respond in English regardless of the source language.\n\n"
         "Score: [number from 1 to 10]\n"
         "Verdict: [one of: Unreliable | Low | Moderate | High | Very High]\n"
         "Reasons:\n"

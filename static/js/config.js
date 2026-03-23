@@ -1,6 +1,7 @@
 const TAB_META = {
   tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News',
-  entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News', tools: 'News Intelligence',
+  entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News',
+  iran: 'Iran News', russia: 'Russia News', tools: 'News Intelligence',
 };
 
 const SOURCE_STYLES = {
@@ -39,6 +40,18 @@ const SOURCE_STYLES = {
   'Reuters Biz':    'bg-orange-50  text-orange-700  border border-orange-200',
   'Yahoo Finance':  'bg-violet-50  text-violet-700  border border-violet-200',
   'Bloomberg Mkts': 'bg-red-50     text-red-700     border border-red-200',
+  // Iran
+  'Iran International': 'bg-green-50   text-green-700   border border-green-200',
+  'Tehran Times':       'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  'IRNA':               'bg-teal-50    text-teal-700    border border-teal-200',
+  'BBC Persian':        'bg-red-50     text-red-700     border border-red-200',
+  'Radio Farda':        'bg-orange-50  text-orange-700  border border-orange-200',
+  // Russia
+  'Meduza':        'bg-violet-50  text-violet-700  border border-violet-200',
+  'Moscow Times':  'bg-blue-50    text-blue-700    border border-blue-200',
+  'TASS':          'bg-slate-100  text-slate-700   border border-slate-300',
+  'Russia Beyond': 'bg-sky-50     text-sky-700     border border-sky-200',
+  'Meduza RU':     'bg-purple-50  text-purple-700  border border-purple-200',
 };
 const DEFAULT_BADGE = 'bg-slate-100 text-slate-700 border border-slate-300';
 

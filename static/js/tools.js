@@ -8,14 +8,18 @@ const TAB_COLORS = {
   pakistan:      'bg-teal-50    text-teal-700    border-teal-200',
   science:       'bg-cyan-50    text-cyan-700    border-cyan-200',
   entertainment: 'bg-pink-50    text-pink-700    border-pink-200',
+  iran:          'bg-green-50   text-green-700   border-green-200',
+  russia:        'bg-slate-100  text-slate-700   border-slate-300',
 };
 const TAB_D3_COLORS = {
   tech: '#7c3aed', us: '#2563eb', world: '#059669',
   finance: '#d97706', pakistan: '#0891b2', science: '#06b6d4', entertainment: '#db2777',
+  iran: '#16a34a', russia: '#475569',
 };
 const TAB_LABELS = {
   tech: 'Tech', us: 'US News', world: 'World', finance: 'Finance',
   pakistan: 'Pakistan', science: 'Science', entertainment: 'Entertainment',
+  iran: 'Iran', russia: 'Russia',
 };
 const JS_STOPWORDS = new Set([
   // articles, prepositions, conjunctions
@@ -52,7 +56,7 @@ const JS_STOPWORDS = new Set([
   'number','way','thing','things','part','parts',
 ]);
 
-const NEWS_CATS = ['tech','us','world','finance','pakistan','science','entertainment'];
+const NEWS_CATS = ['tech','us','world','finance','pakistan','science','entertainment','iran','russia'];
 
 /* ── Tools helpers ── */
 
