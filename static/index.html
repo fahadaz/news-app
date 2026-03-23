@@ -697,14 +697,12 @@
 
     async function processGroup(group, i) {
       const params = buildParams(group);
-      // Topics + summary in parallel
       await Promise.all([
         fetchTopics(params, i),
-        streamInto('/api/summarize', params, `summary-${i}`, renderFinalSummary),
+        streamInto('/api/summarize',   params, `summary-${i}`,     renderFinalSummary),
+        streamInto('/api/bias',        params, `bias-${i}`,        renderBiasResult),
+        streamInto('/api/credibility', params, `credibility-${i}`, renderCredibility),
       ]);
-      // Bias, then credibility sequentially
-      await streamInto('/api/bias',        params, `bias-${i}`,        renderBiasResult);
-      await streamInto('/api/credibility', params, `credibility-${i}`, renderCredibility);
     }
 
     /* ── Lazy analysis queue ── */

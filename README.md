@@ -142,7 +142,7 @@ Other optimisations:
 - **20-thread executor**: RSS feeds and content extraction run fully in parallel
 - **Keyword precomputation**: title keywords computed once before grouping, not per comparison
 - **Lazy analysis**: Ollama analysis triggered by `IntersectionObserver` as cards scroll into view — max 2 concurrent requests, extras queued automatically
-- **Parallel topics + summary**: both fetched simultaneously per card; bias and credibility run after
+- **Parallel analysis**: all 4 Ollama endpoints (topics, summary, bias, credibility) fire simultaneously per card — content appears progressively across all sections rather than waiting for each to finish in sequence
 
 ## Stack
 
