@@ -83,7 +83,7 @@ RSS_FEEDS = {
         ("TechCrunch",   "https://techcrunch.com/feed/"),
         ("The Verge",    "https://www.theverge.com/rss/index.xml"),
         ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index"),
-        ("Wired",        "https://www.wired.com/feed/rss"),
+        ("MIT Tech Review", "https://www.technologyreview.com/feed/"),
         ("Engadget",     "https://www.engadget.com/rss.xml"),
     ],
     "us": [
@@ -91,7 +91,7 @@ RSS_FEEDS = {
         ("Washington Post", "https://feeds.washingtonpost.com/rss/politics"),
         ("NBC News",        "https://feeds.nbcnews.com/nbcnews/public/news"),
         ("CBS News",        "https://www.cbsnews.com/latest/rss/main"),
-        ("The Atlantic",    "https://www.theatlantic.com/feed/all/"),
+        ("The Hill",        "https://thehill.com/news/feed/"),
     ],
     "world": [
         ("BBC World",    "http://feeds.bbci.co.uk/news/world/rss.xml"),
@@ -110,23 +110,23 @@ RSS_FEEDS = {
     "science": [
         ("NASA",                "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
         ("Scientific American", "https://rss.sciam.com/ScientificAmerican-Global"),
-        ("New Scientist",       "https://www.newscientist.com/feed/home/"),
+        ("Phys.org",            "https://phys.org/rss-feed/"),
         ("Science Daily",       "https://www.sciencedaily.com/rss/all.xml"),
-        ("Nature",              "https://www.nature.com/nature.rss"),
+        ("EurekAlert",          "https://www.eurekalert.org/rss/technology.xml"),
     ],
     "entertainment": [
         ("Variety",              "https://variety.com/feed/"),
         ("Hollywood Reporter",   "https://www.hollywoodreporter.com/feed/"),
         ("Deadline",             "https://deadline.com/feed/"),
         ("Rolling Stone",        "https://www.rollingstone.com/feed/"),
-        ("Entertainment Weekly", "https://ew.com/feed/"),
+        ("IndieWire",            "https://www.indiewire.com/feed/"),
     ],
     "finance": [
-        ("Financial Times", "https://www.ft.com/rss/home"),
+        ("MarketWatch",     "https://feeds.marketwatch.com/marketwatch/topstories/"),
         ("CNBC",            "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
         ("Reuters Biz",     "https://feeds.reuters.com/reuters/businessNews"),
         ("Yahoo Finance",   "https://finance.yahoo.com/news/rssindex"),
-        ("The Economist",   "https://www.economist.com/finance-and-economics/rss.xml"),
+        ("Bloomberg Mkts",  "https://feeds.bloomberg.com/markets/news.rss"),
     ],
 }
 
