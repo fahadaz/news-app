@@ -143,6 +143,7 @@ Other optimisations:
 - **Keyword precomputation**: title keywords computed once before grouping, not per comparison
 - **Lazy analysis**: Ollama analysis triggered by `IntersectionObserver` as cards scroll into view — max 2 concurrent requests, extras queued automatically
 - **Parallel analysis**: all 4 Ollama endpoints (topics, summary, bias, credibility) fire simultaneously per card — content appears progressively across all sections rather than waiting for each to finish in sequence
+- **Keyword stemming**: plurals and verb forms merged before counting (trumps→trump, sanctions→sanction, funding→fund) so the same concept isn't split across multiple entries in the Tools visualisations
 
 ## Stack
 
