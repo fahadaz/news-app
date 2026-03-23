@@ -149,6 +149,13 @@ RSS_FEEDS = {
         ("Russia Beyond",  "https://www.rbth.com/rss"),
         ("Meduza RU",      "https://meduza.io/rss/all"),
     ],
+    "china": [
+        ("SCMP",            "https://www.scmp.com/rss/91/feed/"),
+        ("HKFP",            "https://hongkongfp.com/feed/"),
+        ("Xinhua",          "http://www.xinhuanet.com/english/rss/chinarss.xml"),
+        ("Global Times",    "https://www.globaltimes.cn/rss/outbrain.xml"),
+        ("People's Daily",  "http://www.people.com.cn/rss/politics.xml"),
+    ],
 }
 
 # ── Source / bias helpers ────────────────────────────────────────────────────

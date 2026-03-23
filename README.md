@@ -4,8 +4,8 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 
 ## Features
 
-- **10 tabs**: Tech, US News, World News, Finance, Science, Pakistan, Entertainment, Iran, Russia, and Tools — each with a shareable URL
-- Pulls from 5 RSS feeds per category (45 sources total)
+- **11 tabs**: Tech, US News, World News, Finance, Science, Pakistan, Entertainment, Iran, Russia, China, and Tools — each with a shareable URL
+- Pulls from 5 RSS feeds per category (50 sources total)
 - Groups articles covering the same story across multiple sources into one card
 - Displays the article's lead image after the headline
 - **Key topics**: 3–5 AI-extracted tags per story
@@ -35,6 +35,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 | Entertainment | Variety, Hollywood Reporter, Deadline, Rolling Stone, IndieWire |
 | Iran | Iran International, Tehran Times, IRNA, BBC Persian, Radio Farda |
 | Russia | Meduza (EN), Moscow Times, TASS, Russia Beyond, Meduza (RU) |
+| China | SCMP, Hong Kong Free Press, Xinhua, Global Times, People's Daily |
 
 ## Requirements
 
@@ -82,6 +83,7 @@ http://localhost:8000
 | `/pakistan` | Pakistan News |
 | `/science` | Science |
 | `/entertainment` | Entertainment |
+| `/china` | China News |
 | `/iran` | Iran News |
 | `/russia` | Russia News |
 | `/tools` | News Intelligence Tools |
@@ -101,6 +103,7 @@ Tabs update the browser URL on click, support browser back/forward, and can be b
 | `E` | Entertainment |
 | `I` | Iran |
 | `N` | Russia |
+| `C` | China |
 | `R` | Refresh |
 | `/` | Focus search bar |
 

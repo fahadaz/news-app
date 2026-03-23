@@ -1,7 +1,7 @@
 const TAB_META = {
   tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News',
   entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News',
-  iran: 'Iran News', russia: 'Russia News', tools: 'News Intelligence',
+  iran: 'Iran News', russia: 'Russia News', china: 'China News', tools: 'News Intelligence',
 };
 
 const SOURCE_STYLES = {
@@ -46,6 +46,12 @@ const SOURCE_STYLES = {
   'IRNA':               'bg-teal-50    text-teal-700    border border-teal-200',
   'BBC Persian':        'bg-red-50     text-red-700     border border-red-200',
   'Radio Farda':        'bg-orange-50  text-orange-700  border border-orange-200',
+  // China
+  'SCMP':           'bg-red-50     text-red-700     border border-red-200',
+  'HKFP':           'bg-orange-50  text-orange-700  border border-orange-200',
+  'Xinhua':         'bg-slate-100  text-slate-700   border border-slate-300',
+  'Global Times':   'bg-rose-50    text-rose-700    border border-rose-200',
+  "People's Daily": 'bg-yellow-50  text-yellow-800  border border-yellow-200',
   // Russia
   'Meduza':        'bg-violet-50  text-violet-700  border border-violet-200',
   'Moscow Times':  'bg-blue-50    text-blue-700    border border-blue-200',

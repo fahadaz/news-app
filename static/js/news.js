@@ -1,6 +1,6 @@
 function getTabFromPath() {
   const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
-  return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan', 'iran', 'russia', 'tools'].includes(seg) ? seg : 'tech';
+  return ['tech', 'us', 'world', 'finance', 'entertainment', 'science', 'pakistan', 'china', 'iran', 'russia', 'tools'].includes(seg) ? seg : 'tech';
 }
 
 function activateTab(tab) {
