@@ -644,9 +644,9 @@ async def system_stats():
     }
 
     # ── Redis cache stats ─────────────────────────────────────────────────────
-    ollama_count  = sum(1 async for _ in redis_client.scan_iter("ollama:*"))
-    feed_count    = sum(1 async for _ in redis_client.scan_iter("feed:*"))
-    content_count = sum(1 async for _ in redis_client.scan_iter("content:*"))
+    ollama_count  = sum([1 async for _ in redis_client.scan_iter("ollama:*")])
+    feed_count    = sum([1 async for _ in redis_client.scan_iter("feed:*")])
+    content_count = sum([1 async for _ in redis_client.scan_iter("content:*")])
     redis_info    = await redis_client.info("memory")
     redis_mem_mb  = round(redis_info.get("used_memory", 0) / 1e6, 1)
 
