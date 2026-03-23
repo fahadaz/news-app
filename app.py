@@ -122,7 +122,7 @@ RSS_FEEDS = {
         ("IndieWire",            "https://www.indiewire.com/feed/"),
     ],
     "finance": [
-        ("MarketWatch",     "https://feeds.marketwatch.com/marketwatch/topstories/"),
+        ("Forbes",          "https://www.forbes.com/money/feed/"),
         ("CNBC",            "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
         ("Reuters Biz",     "https://feeds.reuters.com/reuters/businessNews"),
         ("Yahoo Finance",   "https://finance.yahoo.com/news/rssindex"),

@@ -19,7 +19,7 @@ const SOURCE_STYLES = {
   'Al Jazeera':     'bg-yellow-50  text-yellow-700  border border-yellow-200',
   'The Guardian':   'bg-lime-50    text-lime-700    border border-lime-200',
   'France 24':      'bg-pink-50    text-pink-700    border border-pink-200',
-  'MarketWatch':          'bg-pink-50    text-pink-800    border border-pink-200',
+  'Forbes':               'bg-pink-50    text-pink-800    border border-pink-200',
   'Dawn':                    'bg-emerald-50 text-emerald-700 border border-emerald-200',
   'The News International':  'bg-sky-50     text-sky-700     border border-sky-200',
   'Express Tribune':         'bg-indigo-50  text-indigo-700  border border-indigo-200',

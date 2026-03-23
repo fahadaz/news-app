@@ -29,7 +29,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 | Tech | TechCrunch, The Verge, Ars Technica, MIT Tech Review, Engadget |
 | US News | NPR, Washington Post, NBC News, CBS News, The Hill |
 | World News | BBC World, Reuters, Al Jazeera, The Guardian, France 24 |
-| Finance | MarketWatch, CNBC, Reuters Business, Yahoo Finance, Bloomberg Mkts |
+| Finance | Forbes, CNBC, Reuters Business, Yahoo Finance, Bloomberg Mkts |
 | Pakistan | Dawn, The News International, Express Tribune, Geo News, ARY News |
 | Science | NASA, Scientific American, Phys.org, Science Daily, EurekAlert |
 | Entertainment | Variety, Hollywood Reporter, Deadline, Rolling Stone, IndieWire |
