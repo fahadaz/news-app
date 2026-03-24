@@ -542,7 +542,7 @@ function renderSystemStats() {
     </div>`;
 
   // Request counters
-  const endpoints = ['topics', 'summarize', 'bias', 'credibility'];
+  const endpoints = ['topics', 'analyze', 'summarize', 'bias', 'credibility'];
   const counterRows = endpoints.map(ep => {
     const c = d.counters[ep] || { hits: 0, misses: 0 };
     const total = c.hits + c.misses;

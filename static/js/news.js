@@ -5,7 +5,7 @@ function getTabFromPath() {
 
 function activateTab(tab) {
   activeTab = tab;
-  ['tech','us','world','finance','entertainment','science','pakistan','iran','russia','tools'].forEach(t => {
+  ['tech','us','world','finance','entertainment','science','pakistan','china','iran','russia','tools'].forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     if (t === tab) { btn.classList.add('active','text-slate-700'); btn.classList.remove('text-slate-500'); }
     else           { btn.classList.remove('active','text-slate-700'); btn.classList.add('text-slate-500'); }
@@ -207,7 +207,7 @@ function groupCard(group, i) {
 
       ${primary.image ? `
       <a href="${primary.url}" target="_blank" rel="noopener" class="block mt-3 rounded-xl overflow-hidden">
-        <img src="${primary.image}" alt=""
+        <img src="${primary.image}" alt="" loading="lazy"
           class="w-full h-44 object-cover rounded-xl"
           onerror="this.closest('a').remove()">
       </a>` : ''}
@@ -394,14 +394,28 @@ async function streamInto(endpoint, params, elId, onDone) {
   }
 }
 
+async function fetchAnalysis(params, i) {
+  const topicsEl      = document.getElementById(`topics-${i}`);
+  const summaryEl     = document.getElementById(`summary-${i}`);
+  const biasEl        = document.getElementById(`bias-${i}`);
+  const credibilityEl = document.getElementById(`credibility-${i}`);
+  try {
+    const res  = await fetch(`/api/analyze?${params}`);
+    const data = await res.json();
+    if (topicsEl)      renderTopics(data.topics        || [], topicsEl);
+    if (summaryEl)     renderFinalSummary(data.summary  || '', summaryEl);
+    if (biasEl)        renderBiasResult(data.bias       || '', biasEl);
+    if (credibilityEl) renderCredibility(data.credibility || '', credibilityEl);
+  } catch (err) {
+    [summaryEl, biasEl, credibilityEl].forEach(el => {
+      if (el) el.innerHTML = `<span class="text-red-400 text-xs">Error: ${err.message}</span>`;
+    });
+    if (topicsEl) topicsEl.innerHTML = '';
+  }
+}
+
 async function processGroup(group, i) {
-  const params = buildParams(group);
-  await Promise.all([
-    fetchTopics(params, i),
-    streamInto('/api/summarize',   params, `summary-${i}`,     renderFinalSummary),
-    streamInto('/api/bias',        params, `bias-${i}`,        renderBiasResult),
-    streamInto('/api/credibility', params, `credibility-${i}`, renderCredibility),
-  ]);
+  await fetchAnalysis(buildParams(group), i);
 }
 
 /* ── Lazy analysis queue ── */

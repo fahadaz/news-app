@@ -21,14 +21,14 @@ http_client:       httpx.AsyncClient
 redis_client:      aioredis.Redis
 redis_sync_client: redis.Redis
 
-CACHE_TTL        = 300        # content cache TTL: 5 min
+CACHE_TTL        = 7200       # content cache TTL: 2 hours
 FEED_CACHE_TTL   = 900        # RSS freshness window: 15 min
 FEED_KEY_TTL     = 86400      # Redis key lifetime for feed data: 24 h (preserves ETag)
 OLLAMA_CACHE_TTL = 3600 * 4   # Ollama output TTL: 4 hours
 
 REDIS_URL  = "redis://localhost:6379/0"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL      = "qwen2.5:14b"
+MODEL      = "gemma3:12b"
 
 
 # ── Redis cache helpers ──────────────────────────────────────────────────────
@@ -567,6 +567,91 @@ async def credibility(url: str, extra_urls: str = "", title: str = "", descripti
     return StreamingResponse(stream(), media_type="text/plain")
 
 
+@app.get("/api/analyze")
+async def analyze(url: str, extra_urls: str = "", title: str = "", description: str = ""):
+    cache_key = _ollama_key("analyze", url, extra_urls)
+    cached    = await _get_ollama_cache(cache_key)
+    if cached:
+        return JSONResponse(json.loads(cached))
+
+    combined = await _get_combined_content(url, extra_urls, title, description)
+    if not combined.strip():
+        combined = f"{title}. {description}"
+
+    n = len([url] + [u for u in extra_urls.split(",") if u.strip()])
+    source_note = f" from {n} sources" if n > 1 else ""
+
+    prompt = (
+        f"Analyze the following news article{source_note} and respond using this exact format with no extra text:\n\n"
+        "[TOPICS]\n"
+        "[3 to 5 comma-separated tags, 1-3 words each, focus on named entities and themes]\n\n"
+        "[SUMMARY]\n"
+        "• [bullet 1 — concise and specific]\n"
+        "• [bullet 2]\n"
+        "• [bullet 3]\n\n"
+        "[BIAS]\n"
+        "Leaning: [Far Left | Left | Center-Left | Center | Center-Right | Right | Far Right]\n"
+        "Tone: [Neutral | Slightly Charged | Highly Charged]\n"
+        "Indicators:\n"
+        "• [specific bias indicator, e.g. loaded word, omitted perspective, framing choice]\n"
+        "• [indicator 2]\n"
+        "• [indicator 3]\n\n"
+        "[CREDIBILITY]\n"
+        "Score: [1-10]\n"
+        "Verdict: [Unreliable | Low | Moderate | High | Very High]\n"
+        "Reasons:\n"
+        "• [specific observation, e.g. 'Cites named expert sources']\n"
+        "• [reason 2]\n"
+        "• [reason 3]\n\n"
+        "Scoring guide: 1-3: No sources, emotional language; 4-5: Vague or anonymous sources; "
+        "6-7: Named sources, mostly factual; 8-9: Multiple named sources, evidence-based; "
+        "10: Primary sources, full context\n\n"
+        f"Article:\n{combined[:3000]}\n\n"
+        "Respond in English regardless of the source language."
+    )
+
+    try:
+        resp = await http_client.post(OLLAMA_URL, json={
+            "model": MODEL, "prompt": prompt,
+            "stream": False, "options": {"temperature": 0.1},
+        })
+        raw = resp.json().get("response", "").strip()
+    except Exception as e:
+        return JSONResponse({
+            "summary":     "• Error contacting Ollama.",
+            "bias":        f"Leaning: Unknown\nTone: Unknown\nIndicators:\n• Error: {e}",
+            "credibility": f"Score: 0\nVerdict: Unreliable\nReasons:\n• Error: {e}",
+        })
+
+    def _extract(text: str, marker: str) -> str:
+        m = re.search(rf'\[{marker}\]\s*(.*?)(?=\[(?:TOPICS|SUMMARY|BIAS|CREDIBILITY)\]|$)', text, re.DOTALL | re.IGNORECASE)
+        return m.group(1).strip() if m else ""
+
+    topics_raw       = _extract(raw, "TOPICS")
+    summary_text     = _extract(raw, "SUMMARY")     or "• Could not generate summary."
+    bias_text        = _extract(raw, "BIAS")        or "Leaning: Unknown\nTone: Unknown\nIndicators:\n• Could not analyze bias."
+    credibility_text = _extract(raw, "CREDIBILITY") or "Score: 0\nVerdict: Unreliable\nReasons:\n• Could not assess credibility."
+
+    tags = [t.strip().strip("•-*.'\"") for t in re.split(r"[,\n]", topics_raw) if t.strip()]
+    tags = [t for t in tags if t and len(t) <= 40][:5]
+    if len(tags) < 3:
+        kw = sorted(_title_keywords(title), key=len, reverse=True)
+        for k in kw:
+            if k.capitalize() not in tags:
+                tags.append(k.capitalize())
+            if len(tags) >= 3:
+                break
+
+    result = {"topics": tags, "summary": summary_text, "bias": bias_text, "credibility": credibility_text}
+    await _set_ollama_cache(cache_key, json.dumps(result))
+
+    # Write to individual bias key so /api/bias-stats continues to work
+    bias_key = _ollama_key("bias", url, extra_urls)
+    await redis_client.setex(f"ollama:{bias_key}", OLLAMA_CACHE_TTL, bias_text)
+
+    return JSONResponse(result)
+
+
 @app.get("/api/bias-stats")
 async def bias_stats():
     """Aggregate cached bias analyses into per-source leaning scores."""
@@ -641,8 +726,9 @@ async def system_stats():
         pass
 
     # ── System resources ──────────────────────────────────────────────────────
+    loop = asyncio.get_running_loop()
     vm   = psutil.virtual_memory()
-    cpu  = psutil.cpu_percent(interval=0.2)
+    cpu  = await loop.run_in_executor(executor, psutil.cpu_percent, 0.2)
     system = {
         "cpu_pct":    cpu,
         "ram_used_gb":  round(vm.used  / 1e9, 2),

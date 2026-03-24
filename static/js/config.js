@@ -1,5 +1,5 @@
 const TAB_META = {
-  tech: 'Today in Tech', us: 'US News', world: 'World News', finance: 'Financial News',
+  tech: 'Today in Tech', us: 'US', world: 'World', finance: 'Financial News',
   entertainment: 'Entertainment', science: 'Science', pakistan: 'Pakistan News',
   iran: 'Iran News', russia: 'Russia News', china: 'China News', tools: 'News Intelligence',
 };

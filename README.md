@@ -20,7 +20,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - Clickable topic tags — click any tag to hide non-matching articles instantly
 - 2-column card layout
 - **Tools tab** with seven cross-tab intelligence views (see below)
-- Runs entirely on your machine using Ollama + qwen2.5:14b
+- Runs entirely on your machine using Ollama + gemma3:12b
 
 ## News Sources
 
@@ -41,7 +41,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 
 - Python 3.9+
 - psutil (installed automatically via requirements.txt)
-- [Ollama](https://ollama.com) installed and running with `qwen2.5:14b` pulled
+- [Ollama](https://ollama.com) installed and running with `gemma3:12b` pulled
 - [Redis](https://redis.io) installed and running
 
 ## Setup
@@ -50,7 +50,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 ```bash
 brew install ollama
 brew services start ollama
-ollama pull qwen2.5:14b
+ollama pull gemma3:12b
 ```
 
 **2. Install and start Redis**
@@ -129,10 +129,11 @@ The first three visualisations are fully client-side. Source Bias reads `/api/bi
 | Endpoint | Description |
 |----------|-------------|
 | `GET /api/news?category=<tab>` | Fetch and group top 15 topics — `tech`, `us`, `world`, `finance`, `pakistan`, `science`, `entertainment` |
-| `GET /api/topics?url=...` | Extract 3–5 key topic tags for an article |
-| `GET /api/summarize?url=...` | Stream a 3-point AI summary for an article |
-| `GET /api/bias?url=...` | Stream bias analysis: leaning, tone, and indicators |
-| `GET /api/credibility?url=...` | Stream credibility score, verdict, and reasons |
+| `GET /api/analyze?url=...` | Single Ollama call returning topics, summary, bias, and credibility as JSON |
+| `GET /api/topics?url=...` | Extract 3–5 key topic tags for an article (legacy — superseded by `/api/analyze`) |
+| `GET /api/summarize?url=...` | Stream a 3-point AI summary for an article (legacy — superseded by `/api/analyze`) |
+| `GET /api/bias?url=...` | Stream bias analysis: leaning, tone, and indicators (legacy — superseded by `/api/analyze`) |
+| `GET /api/credibility?url=...` | Stream credibility score, verdict, and reasons (legacy — superseded by `/api/analyze`) |
 | `GET /api/bias-stats` | Aggregate cached bias analyses into per-source political leaning scores |
 | `GET /api/feed-health` | Return fetch status and age for all 45 RSS feeds |
 | `GET /api/system-stats` | Ollama model info, CPU/RAM usage, Redis cache counts, per-endpoint hit/miss counters |
@@ -145,16 +146,16 @@ Three layers of Redis caching survive server restarts:
 
 | Cache | Redis key | TTL | What it stores |
 |-------|-----------|-----|----------------|
-| Content | `content:{url}` | 5 min | Extracted article text per URL — shared across all 4 analysis endpoints |
+| Content | `content:{url}` | 2 hours | Extracted article text per URL — shared across all analysis endpoints |
 | Feed | `feed:{url}` | 24 h key · 15 min freshness | Parsed RSS entries + `ETag`/`Last-Modified` — sends conditional headers on re-fetch; skips re-parsing on `304 Not Modified` |
-| Ollama | `ollama:{endpoint}:{urls}` | 4 hours | Ollama outputs (topics, summary, bias, credibility) — cache hits return instantly with no Ollama call |
+| Ollama | `ollama:{endpoint}:{urls}` | 4 hours | Ollama outputs (analyze, topics, summary, bias, credibility) — cache hits return instantly with no Ollama call |
 
 Other optimisations:
 - **Shared HTTP client**: a single `httpx.AsyncClient` reused across all Ollama requests
 - **20-thread executor**: RSS feeds and content extraction run fully in parallel
 - **Keyword precomputation**: title keywords computed once before grouping, not per comparison
 - **Lazy analysis**: Ollama analysis triggered by `IntersectionObserver` as cards scroll into view — max 2 concurrent requests, extras queued automatically
-- **Parallel analysis**: all 4 Ollama endpoints (topics, summary, bias, credibility) fire simultaneously per card — content appears progressively across all sections rather than waiting for each to finish in sequence
+- **Single combined analysis call**: topics, summary, bias, and credibility are all extracted in one Ollama request per card via `/api/analyze`, reducing LLM calls by 75% compared to separate endpoints
 - **Keyword stemming**: plurals and verb forms merged before counting (trumps→trump, sanctions→sanction, funding→fund) so the same concept isn't split across multiple entries in the Tools visualisations
 
 ## Stack
@@ -162,7 +163,7 @@ Other optimisations:
 | Layer     | Technology                              |
 |-----------|-----------------------------------------|
 | Backend   | Python · FastAPI · uvicorn              |
-| AI        | Ollama · qwen2.5:14b (local)            |
+| AI        | Ollama · gemma3:12b (local)             |
 | Cache     | Redis                                   |
 | News      | RSS feeds · feedparser                  |
 | Scraping  | trafilatura                             |
