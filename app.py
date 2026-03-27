@@ -1,9 +1,11 @@
 import asyncio
+import calendar
 import json
 import re
 import time
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate
 from urllib.parse import urlparse
 
 import feedparser
@@ -28,7 +30,7 @@ OLLAMA_CACHE_TTL = 3600 * 4   # Ollama output TTL: 4 hours
 
 REDIS_URL  = "redis://localhost:6379/0"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL      = "gemma3:12b"
+MODEL      = "phi4"
 
 
 # ── Redis cache helpers ──────────────────────────────────────────────────────
@@ -108,11 +110,10 @@ RSS_FEEDS = {
         ("France 24",    "https://www.france24.com/en/rss"),
     ],
     "pakistan": [
-        ("Dawn",                   "https://www.dawn.com/feeds/home"),
-        ("The News International", "https://www.thenews.com.pk/rss/1/1"),
-        ("Express Tribune",        "https://tribune.com.pk/feed"),
-        ("Geo News",               "https://www.geo.tv/rss/1/1"),
-        ("ARY News",               "https://arynews.tv/feed/"),
+        ("Dawn",             "https://www.dawn.com/feeds/home"),
+        ("Express Tribune",  "https://tribune.com.pk/feed"),
+        ("Geo News",         "https://www.geo.tv/rss/1/1"),
+        ("ARY News",         "https://arynews.tv/feed/"),
     ],
     "science": [
         ("NASA",                "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
@@ -226,6 +227,16 @@ STOPWORDS = {
 def _title_keywords(title: str) -> set:
     words = re.sub(r"[^a-z0-9 ]", "", title.lower()).split()
     return {w for w in words if w not in STOPWORDS and len(w) > 2}
+
+
+def _parse_published(published_str: str) -> float:
+    try:
+        t = parsedate(published_str)
+        if t:
+            return float(calendar.timegm(t))
+    except Exception:
+        pass
+    return 0.0
 
 
 def _group_articles(articles: list) -> list:
@@ -363,8 +374,25 @@ async def get_news(category: str = "tech"):
         if result and not isinstance(result, Exception):
             articles.extend(result)
 
+    # Drop articles older than 7 days
+    week_ago = time.time() - 7 * 24 * 3600
+    articles = [a for a in articles if _parse_published(a.get("published", "")) >= week_ago]
+
+    # Sort latest first
+    articles.sort(key=lambda a: _parse_published(a.get("published", "")), reverse=True)
+
     groups = _group_articles(articles)
-    return [{"title": g[0]["title"], "articles": g} for g in groups[:15]]
+
+    # Deduplicate: max 2 groups per primary source for variety
+    source_counts: dict = {}
+    deduped = []
+    for group in groups:
+        src = group[0]["source"]
+        if source_counts.get(src, 0) < 2:
+            source_counts[src] = source_counts.get(src, 0) + 1
+            deduped.append(group)
+
+    return [{"title": g[0]["title"], "articles": g} for g in deduped[:8]]
 
 
 @app.get("/api/topics")

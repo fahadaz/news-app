@@ -469,7 +469,7 @@ async function loadNews() {
 
   btn.disabled = true;
   icon.classList.add('animate-spin');
-  grid.innerHTML = Array(15).fill(0).map(skeletonCard).join('');
+  grid.innerHTML = Array(8).fill(0).map(skeletonCard).join('');
   setStatus('Fetching and grouping articles…', true);
 
   try {
