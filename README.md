@@ -20,7 +20,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - Clickable topic tags — click any tag to hide non-matching articles instantly
 - 2-column card layout
 - **Tools tab** with seven cross-tab intelligence views (see below)
-- Runs entirely on your machine using Ollama + gemma3:12b
+- Runs entirely on your machine using Ollama + (phi4 or gemma3:12b)
 
 ## News Sources
 
