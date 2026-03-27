@@ -20,7 +20,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 - Clickable topic tags — click any tag to hide non-matching articles instantly
 - 2-column card layout
 - **Tools tab** with seven cross-tab intelligence views (see below)
-- Runs entirely on your machine using Ollama + (phi4 or gemma3:12b)
+- Runs entirely on your machine using Ollama + phi4
 
 ## News Sources
 
@@ -30,7 +30,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 | US News | NPR, Washington Post, NBC News, CBS News, The Hill |
 | World News | BBC World, Reuters, Al Jazeera, The Guardian, France 24 |
 | Finance | Forbes, CNBC, Reuters Business, Yahoo Finance, Bloomberg Mkts |
-| Pakistan | Dawn, The News International, Express Tribune, Geo News, ARY News |
+| Pakistan | Dawn, Express Tribune, Geo News, ARY News |
 | Science | NASA, Scientific American, Phys.org, Science Daily, EurekAlert |
 | Entertainment | Variety, Hollywood Reporter, Deadline, Rolling Stone, IndieWire |
 | Iran | Iran International, Tehran Times, IRNA, BBC Persian, Radio Farda |
@@ -41,7 +41,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 
 - Python 3.9+
 - psutil (installed automatically via requirements.txt)
-- [Ollama](https://ollama.com) installed and running with `gemma3:12b` pulled
+- [Ollama](https://ollama.com) installed and running with `phi4` pulled
 - [Redis](https://redis.io) installed and running
 
 ## Setup
@@ -50,7 +50,7 @@ A locally-hosted web app that aggregates news from 35 RSS feeds across 7 categor
 ```bash
 brew install ollama
 brew services start ollama
-ollama pull gemma3:12b
+ollama pull phi4
 ```
 
 **2. Install and start Redis**
@@ -128,7 +128,7 @@ The first three visualisations are fully client-side. Source Bias reads `/api/bi
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/news?category=<tab>` | Fetch and group top 15 topics — `tech`, `us`, `world`, `finance`, `pakistan`, `science`, `entertainment` |
+| `GET /api/news?category=<tab>` | Fetch and group top 8 stories — `tech`, `us`, `world`, `finance`, `pakistan`, `science`, `entertainment`, `iran`, `russia`, `china` |
 | `GET /api/analyze?url=...` | Single Ollama call returning topics, summary, bias, and credibility as JSON |
 | `GET /api/topics?url=...` | Extract 3–5 key topic tags for an article (legacy — superseded by `/api/analyze`) |
 | `GET /api/summarize?url=...` | Stream a 3-point AI summary for an article (legacy — superseded by `/api/analyze`) |
@@ -163,7 +163,7 @@ Other optimisations:
 | Layer     | Technology                              |
 |-----------|-----------------------------------------|
 | Backend   | Python · FastAPI · uvicorn              |
-| AI        | Ollama · gemma3:12b (local)             |
+| AI        | Ollama · phi4 (local)                   |
 | Cache     | Redis                                   |
 | News      | RSS feeds · feedparser                  |
 | Scraping  | trafilatura                             |
