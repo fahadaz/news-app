@@ -24,7 +24,7 @@
         </div>
         <div>
           <h1 class="text-lg font-bold text-slate-900 leading-tight tracking-tight">News Digest</h1>
-          <p class="text-xs text-slate-400 leading-tight">Summarised &amp; analysed locally by Ollama · Gemma3:12b</p>
+          <p class="text-xs text-slate-400 leading-tight">Summarised &amp; analysed locally by Ollama · <span id="activeModel">…</span></p>
         </div>
       </div>
 
@@ -194,6 +194,13 @@
       activateTab(tab);
       history.replaceState({ tab }, '', `/${tab}`);
       loadNews();
+      fetch('/api/system-stats')
+        .then(r => r.json())
+        .then(d => {
+          const model = d.ollama?.[0]?.name || 'phi4';
+          document.getElementById('activeModel').textContent = model;
+        })
+        .catch(() => { document.getElementById('activeModel').textContent = 'phi4'; });
     };
   </script>
 </body>
