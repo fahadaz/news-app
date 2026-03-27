@@ -4,3 +4,6 @@ __pycache__/
 *.pyo
 dump.rdb
 .DS_Store
+cache.db
+cache.db-shm
+cache.db-wal
